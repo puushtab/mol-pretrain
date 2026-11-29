@@ -1,0 +1,52 @@
+# OPERA / EPA PHYSPROP experimental vapour pressure, on REPAIRED splits.
+#
+# Same 2,368 molecules, same labels, same source file and provenance as
+# configs/tasks/vapor_pressure.yaml. One thing differs, and it is the split.
+#
+# WHY THIS TASK EXISTS. The scaffold split cannot divide a scaffold group that
+# is larger than the test subset. RDKit returns the empty scaffold for every
+# ring-free molecule, and there are 1,120 of them here, 47 per cent of the
+# benchmark; the single-benzene group adds 468 more. Both land whole in
+# training on all ten seeds. Measured on the frozen splits: ZERO ring-free
+# molecules are ever tested, only 755 of 2,368 molecules are ever tested at
+# all, and two training folds share 82 per cent of their molecules. Ring-free
+# molecules are also the volatile end of this benchmark, so the splits never
+# look where a volatility question points. vapor_pressure.yaml records this
+# defect and names the fix: cluster the oversized groups by fingerprint
+# similarity. That is a change to the split recipe, so it is a new task rather
+# than an edit to the old one.
+#
+# WHAT THE REPAIR DOES. `scaffold_clustered` keeps whole Murcko scaffolds
+# together exactly as before, except that a group too large to fit in the test
+# subset is first broken into clusters of structurally similar molecules
+# (Butina on Morgan fingerprints, Tanimoto 0.6). Similar molecules still stay
+# on one side, so the split stays hard; what changes is that no single group
+# can monopolise the training fold. Measured over the same ten seeds:
+#
+#                              frozen scaffold      repaired
+#   ring-free molecules tested     0 on every seed  94 to 154 per seed
+#   molecules ever tested          755 (32%)        1,618 (68%)
+#   mean train-fold overlap        0.82             0.66
+#   train/val/test sizes           1894/236/238     1894/236/238
+#
+# HOW TO READ RESULTS FROM IT. This is a second reading of the same benchmark,
+# not a replacement. Every arm is re-run here and both sets of numbers are
+# reported side by side, as the campaign's own rules require. The old results
+# stay valid for what they measured: ring systems other than plain benzene.
+#
+# STILL TRUE HERE, inherited from the task it copies: one molecule carries a
+# wrong label (row 1144, a 907-dalton dye holding the value measured for its
+# triethylamine salt), and RMSE is dominated by a handful of molecules at the
+# extremes, so the mean absolute error is worth reading beside it.
+name: vapor_pressure_clustered
+source: data/processed/np_tasks/vapor_pressure.csv
+smiles_column: smiles
+target_columns: [log10_vp_mmhg]
+task_type: regression
+metric: rmse
+split:
+  type: scaffold_clustered
+  fractions: [0.8, 0.1, 0.1]
+  cluster_cutoff: 0.6
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+label_counts: [100, 500, 1000, null]

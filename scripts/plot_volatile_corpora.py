@@ -34,6 +34,7 @@ PUBCHEM_10K = ["pubchem_n10000_s0", "pubchem_n10000_s1"]
 PUBCHEM_25K = ["pubchem_n25000_s0", "pubchem_n25000_s1"] + [
     f"pubchem_noleak_n25000_s{i}" for i in range(3)
 ]
+PUBCHEM_50K = ["pubchem_n50000_s0", "pubchem_n50000_s1"]
 # (label, the arm, the general-PubChem models of the same size, colour, marker)
 ARMS = [
     ("Pyrfume odorants\n8,319 molecules", "pyrfume_noleakskel_n8319_s0", PUBCHEM_10K, ORANGE, "D"),
@@ -50,6 +51,13 @@ ARMS = [
         PUBCHEM_25K,
         BLUE,
         "s",
+    ),
+    (
+        "PubChem, volatile-like\n50,000 molecules",
+        "pubchem_volatilelike_noleakskel_n50000_s0",
+        PUBCHEM_50K,
+        BLUE,
+        "^",
     ),
 ]
 BUDGETS = [
@@ -91,8 +99,8 @@ def contrast(frame, arms_a, arms_b, budget) -> tuple[float, float]:
 
 
 frame = load()
-fig, axes = plt.subplots(1, 4, figsize=(6.9, 2.6))
-fig.subplots_adjust(left=0.265, right=0.99, top=0.78, bottom=0.165, wspace=0.08)
+fig, axes = plt.subplots(1, 4, figsize=(6.9, 2.95))
+fig.subplots_adjust(left=0.265, right=0.99, top=0.78, bottom=0.165, wspace=0.16)
 for ax, (budget, title) in zip(axes, BUDGETS, strict=True):
     # The noise floor: two general PubChem models of one size against each other.
     floor_mean, floor_half = contrast(frame, [PUBCHEM_25K[0]], [PUBCHEM_25K[1]], budget)
@@ -118,6 +126,7 @@ for ax, (budget, title) in zip(axes, BUDGETS, strict=True):
     ax.tick_params(axis="y", length=0)
     ax.tick_params(axis="x", labelsize=7, colors=SOFT, length=2.5, width=0.6, pad=2)
     ax.locator_params(axis="x", nbins=3)
+    ax.margins(x=0.12)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color("#bdbdb8")

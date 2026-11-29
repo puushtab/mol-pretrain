@@ -21,7 +21,7 @@ REQUIRED = {
 }
 
 TASK_TYPES = ("classification", "regression")
-SPLIT_TYPES = ("scaffold", "random", "time")
+SPLIT_TYPES = ("scaffold", "scaffold_clustered", "random", "time")
 
 
 def load_config(path: str | Path, validate: bool = True) -> dict[str, Any]:

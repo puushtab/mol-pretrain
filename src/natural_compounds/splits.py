@@ -70,6 +70,100 @@ def scaffold_split(
     return train, val, test
 
 
+def fingerprint_clusters(
+    smiles: Sequence[str], indices: Sequence[int], cutoff: float = 0.6
+) -> list[list[int]]:
+    """Break one group of molecules into clusters of similar structures.
+
+    Butina clustering on Morgan fingerprints: every molecule joins the first
+    cluster whose centroid it resembles at least `cutoff`, and the clusters are
+    found in order of how many neighbours each molecule has. Deterministic,
+    given the same molecules in the same order.
+    """
+    from rdkit import Chem, DataStructs
+    from rdkit.Chem import rdFingerprintGenerator
+    from rdkit.ML.Cluster import Butina
+
+    generator = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+    keep, prints = [], []
+    for i in indices:
+        mol = Chem.MolFromSmiles(smiles[i])
+        if mol is not None:
+            keep.append(i)
+            prints.append(generator.GetFingerprint(mol))
+    if not keep:
+        return []
+    # Butina wants the lower triangle of the distance matrix, row by row.
+    distances: list[float] = []
+    for row in range(1, len(prints)):
+        similarity = DataStructs.BulkTanimotoSimilarity(prints[row], prints[:row])
+        distances.extend(1 - value for value in similarity)
+    clusters = Butina.ClusterData(distances, len(prints), 1 - cutoff, isDistData=True)
+    return [[keep[member] for member in cluster] for cluster in clusters]
+
+
+def scaffold_split_clustered(
+    smiles: Sequence[str],
+    fractions: Sequence[float] = (0.8, 0.1, 0.1),
+    seed: int = 0,
+    cutoff: float = 0.6,
+) -> Split:
+    """A scaffold split in which the oversized scaffold groups are broken up.
+
+    `scaffold_split` keeps whole Murcko scaffolds together, which is what makes
+    it a hard split. It has one failure mode: a scaffold that half the dataset
+    shares cannot be divided, so it lands whole in training on every seed and
+    is never tested. On vapour pressure the empty scaffold, which RDKit returns
+    for every ring-free molecule, covers 1,120 of 2,368 molecules, and the
+    single-benzene scaffold another 468; together they are 84 per cent of the
+    training fold on all ten seeds and neither is ever tested. The ring-free
+    molecules are also the volatile end of that benchmark.
+
+    Here any group too big to fit in the test subset is broken into clusters of
+    structurally similar molecules, and those clusters are placed like any other
+    group. Molecules that resemble each other still stay on one side, so the
+    split stays hard; what changes is that no single group can monopolise the
+    training fold.
+
+    This is a different recipe, not a better setting of the same one. It is
+    opt-in per task through `split.type: scaffold_clustered`, so every split
+    already frozen under `scaffold` is untouched.
+    """
+    groups: dict[str, list[int]] = defaultdict(list)
+    for i, molecule in enumerate(smiles):
+        scaffold = murcko_scaffold(molecule)
+        if scaffold is not None:
+            groups[scaffold].append(i)
+    n_valid = sum(len(g) for g in groups.values())
+    n_train, n_val = _subset_sizes(n_valid, fractions)
+    n_test = n_valid - n_train - n_val
+
+    parts: list[list[int]] = []
+    for members in groups.values():
+        if len(members) > n_test / 2:
+            parts.extend(fingerprint_clusters(smiles, members, cutoff) or [members])
+        else:
+            parts.append(members)
+
+    large = [g for g in parts if len(g) > n_test / 2]
+    small = [g for g in parts if len(g) <= n_test / 2]
+    rng = np.random.default_rng(seed)
+    rng.shuffle(large)
+    rng.shuffle(small)
+
+    train: list[int] = []
+    val: list[int] = []
+    test: list[int] = []
+    for group in large + small:
+        if len(train) + len(group) <= n_train:
+            train.extend(group)
+        elif len(val) + len(group) <= n_val:
+            val.extend(group)
+        else:
+            test.extend(group)
+    return train, val, test
+
+
 def random_split(
     n_items: int, fractions: Sequence[float] = (0.8, 0.1, 0.1), seed: int = 0
 ) -> Split:
@@ -101,6 +195,10 @@ def make_split(
     fractions = split_cfg.get("fractions", (0.8, 0.1, 0.1))
     if kind == "scaffold":
         return scaffold_split(smiles, fractions, seed)
+    if kind == "scaffold_clustered":
+        return scaffold_split_clustered(
+            smiles, fractions, seed, split_cfg.get("cluster_cutoff", 0.6)
+        )
     if kind == "random":
         return random_split(len(smiles), fractions, seed)
     if kind == "time":

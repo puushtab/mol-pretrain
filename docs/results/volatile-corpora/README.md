@@ -156,9 +156,15 @@ general PubChem model of the same size, paired over the ten splits, in RMSE
 
 **Reading this against what was fixed in advance: no advantage was found.** At
 500 labels and above every value sits on or below zero, and none of them clears
-its own interval. The models are also slightly behind general PubChem on the
-other two benchmarks (biological origin at 5,000 labels: −0.49, −0.23 and −0.08
-AUROC points; PTP1B with all labels: −0.007, −0.031 and −0.011 RMSE).
+its own interval. On the other two benchmarks the models are indistinguishable from general
+PubChem, within wider margins.
+Against a general PubChem corpus of its own size, biological origin at 5,000
+labels gives −0.23 ± 0.66, +0.03 ± 0.21 and −0.08 ± 0.55 AUROC points, and
+PTP1B with all labels gives −0.009 ± 0.019, −0.033 ± 0.033 and −0.011 ± 0.023
+RMSE. (Corrected on 29 November: an earlier version of this paragraph compared
+all three arms with the 25,000-molecule reference, which is two to three times
+the size of two of them. The figures above use a reference of each arm's own
+size, as the vapour-pressure table does. The reading does not change.)
 
 They do beat the same network with no pretraining, by about the same margin as
 the other corpora, so these are ordinary working encoders. Pretraining helps;
