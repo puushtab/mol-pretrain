@@ -186,6 +186,46 @@ yet look where the hypothesis points.
 Figure: `docs/figures/volatile_corpora.png`. Per-split scores for every cell:
 `docs/results/per-run/new-benchmarks.csv.gz`.
 
+## The repaired benchmark, 29 November evening
+
+Every arm was re-run on the repaired splits, where ring-free molecules finally
+reach the test fold. The full table is in
+`docs/results/per-run/vapour-pressure-split-comparison.md`; it prints each
+contrast on both readings, because a row whose two readings disagree was a
+result about the split and not about the corpus.
+
+**The answer for the volatile corpora does not change.** Against a general
+PubChem corpus of the same size, with all labels: −0.031 ± 0.051 (Pyrfume),
+−0.011 ± 0.044 (10,000), −0.027 ± 0.050 (25,000), +0.009 ± 0.035 (50,000). None
+clears zero in either direction, at any budget. The null now rests on a
+benchmark that tests the chemistry the hypothesis is about, which is what it
+was missing.
+
+**Six results that looked real on the frozen splits are gone.** Among them the
+three positive cells at 100 labels — volatile-like PubChem at +0.244, ZINC
+natural-product-like at +0.281, ZINC general at +0.124, all marked as clearing
+zero — which become +0.042, −0.026 and −0.051. The audit of 28 November called
+that budget uninterpretable; this shows directly what it was measuring.
+
+**The splits themselves are better behaved.** The two-draw noise floor at 100
+labels, which failed its own sanity check on the frozen splits (+0.147 ± 0.121),
+is +0.013 ± 0.149 on the repaired ones. With all labels it falls from
++0.042 ± 0.047 to +0.011 ± 0.030, and the intervals are roughly half as wide
+throughout, as expected once the ten folds stop repeating each other.
+
+**Two findings get stronger, and they are negative.** COCONUT is worse than
+general PubChem at every budget now (−0.143, −0.089, −0.085, −0.081, all
+clearing zero), and ZINC general at three of four. So on vapour pressure the
+composition of the corpus does matter, in the direction opposite to the
+project's hypothesis: a natural-product corpus is a worse starting point than
+ordinary chemistry, and the gap is no longer carried by one scaffold family.
+
+**Two readings of the references also change.** The released checkpoint keeps a
+real advantage below the full budget but a smaller one (+0.244, +0.132, +0.067
+against +0.494, +0.219, +0.175), and the gap to Chemprop + descriptors narrows
+from −0.079 ± 0.128 to −0.045 ± 0.105 with all labels. Part of what the frozen
+splits attributed to those models was the split.
+
 ## Two checks run after the result, on 29 November
 
 **The comparison was tilted against the volatile arms, and it did not matter.**
