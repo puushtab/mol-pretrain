@@ -61,8 +61,24 @@ def check(cfg: dict[str, Any], path: Path) -> None:
             quantile = filters.get(key)
             if quantile is not None and not 0 < quantile <= 1:
                 raise ValueError(f"{path}: {key} must be in (0, 1]")
-        unknown = set(filters) - {"np_likeness_top_quantile", "benchmark_proximity_top_quantile"}
+        unknown = set(filters) - {
+            "np_likeness_top_quantile",
+            "benchmark_proximity_top_quantile",
+            "properties",
+        }
         if unknown:
             raise ValueError(f"{path}: unknown filter key(s) {sorted(unknown)}")
+        # A property envelope: {property: {min | max | below: number}}. The bound
+        # names are checked here so that a typo ("bellow") stops the config from
+        # loading instead of silently filtering nothing.
+        for column, bounds in (filters.get("properties") or {}).items():
+            if not isinstance(bounds, dict) or not bounds:
+                raise ValueError(f"{path}: properties.{column} needs at least one bound")
+            stray = set(bounds) - {"min", "max", "below"}
+            if stray:
+                raise ValueError(
+                    f"{path}: properties.{column} has unknown bound(s) {sorted(stray)}; "
+                    "use min, max or below"
+                )
         if cfg.get("format", "csv") == "csv" and not cfg.get("smiles_column"):
             raise ValueError(f"{path}: a csv corpus needs a smiles_column")

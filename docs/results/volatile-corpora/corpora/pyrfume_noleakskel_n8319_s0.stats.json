@@ -1,0 +1,13 @@
+{
+  "corpus": "pyrfume",
+  "size": 8319,
+  "seed": 0,
+  "cached": 10284,
+  "after_cleaning": 9644,
+  "benchmark_identity": "connectivity",
+  "benchmark_molecules": 2368,
+  "pool_benchmark_overlap": 1325,
+  "benchmark_overlap_removed": true,
+  "final": 8319,
+  "sample_benchmark_overlap": 0
+}

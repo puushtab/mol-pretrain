@@ -1,0 +1,20 @@
+# Pyrfume's master list of odorant molecules: every molecule that appears in one
+# of the 39 Pyrfume archives carrying odour data. 10,299 rows as published, one
+# without a structure. Fetched and pinned by scripts/fetch_pyrfume.py.
+#
+# A corpus of ODORANTS. It is a proxy for volatility, not a measurement of it:
+# a molecule must reach the nose to be smelled, so the list is strongly enriched
+# in volatile compounds, and it also holds a tail of heavy ones.
+#
+# It is small. After cleaning there are fewer than 10,000 molecules, so this
+# corpus exists at one size only, and the PubChem arm it is compared with is the
+# 10,000-molecule one.
+name: pyrfume
+source: data/raw/pyrfume/pyrfume_odorants.smiles
+format: smiles_list
+smiles_column: null
+reference: https://github.com/pyrfume/pyrfume-data
+# Same cleaning as the COCONUT and ZINC corpora.
+clean:
+  max_smiles_length: 150
+  drop_multifragment: true

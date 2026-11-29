@@ -92,3 +92,45 @@ def test_excluding_without_a_task_is_refused_rather_than_mislabelled(workspace):
     with pytest.raises(SystemExit, match="needs at least one --task"):
         prepare_corpus.prepare(CONFIG, Condition("toy", 4, 0), [], exclude=True)
     assert not list(workspace.glob("*")) if workspace.exists() else True
+
+
+def test_a_property_envelope_keeps_only_the_molecules_inside_it(tmp_path, monkeypatch):
+    """`filter.properties` is what makes the volatile-like PubChem arm. Its three
+    kinds of bound mean different things at the edge, and the edge is where a
+    rule like "below 200 g/mol" is decided."""
+    frame = pl.DataFrame({"smiles": POOL[:5], "source_row": [0, 1, 2, 3, 4]})
+    sidecar = pl.DataFrame(
+        {
+            "source_row": [0, 1, 2, 3, 4],
+            "mol_weight": [46.0, 200.0, 78.0, 199.9, 58.0],
+            "charged_atoms": [0, 0, 0, 1, 0],
+            "logp": [-0.3, 1.0, 1.7, 2.0, 5.2],
+        }
+    )
+    path = tmp_path / "toy.properties.parquet"
+    sidecar.write_parquet(path)
+    monkeypatch.setattr(prepare_corpus, "resolve", lambda cfg: cfg["name"])
+    monkeypatch.setattr(prepare_corpus, "properties_path", lambda _: path)
+    cfg = {
+        "name": "toy",
+        "filter": {
+            "properties": {
+                "mol_weight": {"below": 200},
+                "charged_atoms": {"max": 0},
+                "logp": {"min": 0, "max": 5.2},
+            }
+        },
+    }
+    stats: dict = {}
+    kept = prepare_corpus.filter_properties(frame, cfg, stats)
+    # row 0 fails logp, row 1 sits exactly at 200 and `below` is exclusive,
+    # row 3 is charged; row 4 sits exactly at the inclusive logp maximum.
+    assert kept["source_row"].to_list() == [2, 4]
+    assert kept.columns == frame.columns
+    assert stats["after_property_filter"] == 2
+    assert stats["property_envelope"]["mol_weight"]["kept_by_this_bound_alone"] == 4
+
+
+def test_a_corpus_without_a_property_envelope_is_left_alone():
+    frame = pl.DataFrame({"smiles": POOL, "source_row": list(range(len(POOL)))})
+    assert prepare_corpus.filter_properties(frame, CONFIG, {}) is frame

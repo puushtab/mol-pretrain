@@ -171,3 +171,11 @@ Two CheMeleon code bases are vendored as submodules. Clone with
 
 Which of the two we re-pretrain with is still open. See
 `docs/implementation-choice.md`.
+
+## Pyrfume odorants (added 28 November 2026)
+
+- **What:** the master molecule list of the Pyrfume project, `molecules/molecules.csv`: every molecule that appears in one of its 39 archives carrying odour data. 10,299 rows, one without a structure.
+- **Where:** <https://github.com/pyrfume/pyrfume-data>, pinned to commit `8054ea98ed675005ec10e67359902f500e4911b0`. MIT licence.
+- **Fetched by:** `scripts/fetch_pyrfume.py`, which checks both files against recorded digests and writes `data/raw/pyrfume/provenance.json`.
+- **Used for:** the `pyrfume` pretraining corpus (`configs/corpora/pyrfume.yaml`) and the three percentile bounds of the volatile-like PubChem rule (`configs/corpora/pubchem_volatilelike.yaml`). See `docs/results/volatile-corpora/README.md`.
+- **What it is not:** a list of measured volatile compounds. It lists molecules somebody smelled.

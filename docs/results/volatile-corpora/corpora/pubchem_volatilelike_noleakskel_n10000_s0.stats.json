@@ -1,0 +1,37 @@
+{
+  "corpus": "pubchem_volatilelike",
+  "size": 10000,
+  "seed": 0,
+  "cached": 944286,
+  "after_cleaning": 944283,
+  "property_envelope": {
+    "mol_weight": {
+      "below": 200,
+      "kept_by_this_bound_alone": 101113
+    },
+    "charged_atoms": {
+      "max": 0,
+      "kept_by_this_bound_alone": 862803
+    },
+    "h_donors": {
+      "max": 2,
+      "kept_by_this_bound_alone": 854840
+    },
+    "tpsa": {
+      "max": 76,
+      "kept_by_this_bound_alone": 668546
+    },
+    "logp": {
+      "min": 0,
+      "max": 5.2,
+      "kept_by_this_bound_alone": 802331
+    }
+  },
+  "after_property_filter": 77999,
+  "benchmark_identity": "connectivity",
+  "benchmark_molecules": 2368,
+  "pool_benchmark_overlap": 1560,
+  "benchmark_overlap_removed": true,
+  "final": 10000,
+  "sample_benchmark_overlap": 0
+}

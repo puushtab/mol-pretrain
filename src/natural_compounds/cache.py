@@ -79,6 +79,21 @@ def connectivity_manifest_path(corpus: str) -> Path:
     return cache_dir() / f"{corpus}.connectivity.manifest.json"
 
 
+def properties_path(corpus: str) -> Path:
+    """Where a cache's whole-molecule properties live: weight, polarity, charge.
+
+    A sidecar keyed on `source_row`, for the reason the connectivity key is one:
+    the pubchem cache has produced finished encoders and must not be rewritten.
+    Written by `scripts/molecule_properties.py`, read by any corpus whose config
+    filters on `properties` (the volatile-like PubChem arm).
+    """
+    return cache_dir() / f"{corpus}.properties.parquet"
+
+
+def properties_manifest_path(corpus: str) -> Path:
+    return cache_dir() / f"{corpus}.properties.manifest.json"
+
+
 def _canonicalise_chunk(args: tuple[list[str], int]) -> list[tuple[str, int, int, int]]:
     raw, offset = args
     out = []

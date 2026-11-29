@@ -46,6 +46,7 @@ from natural_compounds.cache import (
     apply_clean,
     connectivity_path,
     load,
+    properties_path,
     proximity_manifest_path,
     proximity_path,
     resolve,
@@ -72,6 +73,68 @@ def filter_np_like(frame: pl.DataFrame, cfg: dict, stats: dict) -> pl.DataFrame:
     kept = scored.filter(pl.col("np_likeness") >= cutoff)
     stats["np_likeness_mean_after"] = float(kept["np_likeness"].mean())
     stats["after_np_filter"] = len(kept)
+    return kept
+
+
+def filter_properties(frame: pl.DataFrame, cfg: dict, stats: dict) -> pl.DataFrame:
+    """Keep the molecules inside a whole-molecule property envelope.
+
+    `filter.properties` in a corpus config maps a property to its bounds:
+    `min` and `max` are inclusive, `below` is exclusive. The properties come from
+    the sidecar written by `scripts/molecule_properties.py`, joined on
+    `source_row`. The join is checked, for the reason `pool_keys` checks its own:
+    a sidecar built against another build of the cache would silently drop or
+    keep the wrong rows.
+
+    The stats record what each bound keeps on its own as well as what all of
+    them keep together, so a reader can see which bound does the work.
+    """
+    envelope = (cfg.get("filter") or {}).get("properties")
+    if not envelope:
+        return frame
+    cache = resolve(cfg)
+    path = properties_path(cache)
+    if not path.exists():
+        raise SystemExit(
+            f"{cfg['name']} filters on molecular properties and {path} is missing. Run:\n"
+            f"  uv run python scripts/molecule_properties.py configs/corpora/{cache}.yaml"
+        )
+    table = pl.read_parquet(path)
+    unknown = sorted(set(envelope) - set(table.columns))
+    if unknown:
+        raise SystemExit(f"{path} has no column {unknown}; it holds {table.columns}")
+    joined = frame.join(table, on="source_row", how="left")
+    if len(joined) != len(frame):
+        raise SystemExit(f"joining {path} changed the row count from {len(frame)} to {len(joined)}")
+    missing = int(
+        joined.select(pl.any_horizontal(pl.col(list(envelope)).is_null())).to_series().sum()
+    )
+    if missing:
+        raise SystemExit(
+            f"{missing} of {len(frame)} molecules have no properties. The sidecar at {path} was "
+            f"written against a different build of the {cache} cache. Rewrite it with --force."
+        )
+
+    keep = pl.lit(True)
+    report = {}
+    for column, bounds in envelope.items():
+        stray = sorted(set(bounds) - {"min", "max", "below"})
+        if stray:
+            raise SystemExit(
+                f"{cfg['name']}: unknown bound {stray} on {column}; use min, max or below"
+            )
+        inside = pl.lit(True)
+        if "min" in bounds:
+            inside = inside & (pl.col(column) >= bounds["min"])
+        if "max" in bounds:
+            inside = inside & (pl.col(column) <= bounds["max"])
+        if "below" in bounds:
+            inside = inside & (pl.col(column) < bounds["below"])
+        report[column] = {**bounds, "kept_by_this_bound_alone": int(joined.filter(inside).height)}
+        keep = keep & inside
+    kept = joined.filter(keep).select(frame.columns)
+    stats["property_envelope"] = report
+    stats["after_property_filter"] = len(kept)
     return kept
 
 
@@ -225,6 +288,7 @@ def prepare(
     frame = apply_clean(frame, cfg.get("clean"))
     stats["after_cleaning"] = len(frame)
     frame = filter_np_like(frame, cfg, stats)
+    frame = filter_properties(frame, cfg, stats)
     frame = filter_benchmark_proximity(frame, cfg, stats, task_names)
 
     benchmark: set[str] = set()
