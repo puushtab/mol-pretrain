@@ -186,6 +186,33 @@ yet look where the hypothesis points.
 Figure: `docs/figures/volatile_corpora.png`. Per-split scores for every cell:
 `docs/results/per-run/new-benchmarks.csv.gz`.
 
+## Two checks run after the result, on 29 November
+
+**The comparison was tilted against the volatile arms, and it did not matter.**
+The general PubChem corpora these arms are compared with were never filtered
+against vapour pressure, so each holds 61 to 264 of the benchmark's molecules
+while every volatile arm holds none. The reference had therefore seen molecules
+the arm had not, which is the direction that would manufacture a null. Scoring
+each contrast again on only the test molecules that neither side had in its
+pretraining corpus moves every figure by at most 0.02: −0.034, −0.068, −0.048
+and −0.224 against −0.038, −0.065, −0.040 and −0.205. Exposure is not what
+produced the result. Reproduce with `scripts/exposure_rescore.py`.
+
+**Léonard's boiling-point analysis checks out on our benchmark.** His proposal
+of 29 November argues for selecting a corpus on an estimated boiling point
+rather than on a weight cut-off. Every figure he quoted reproduces here exactly:
+Joback explains 0.828 of the variance in log10 vapour pressure against 0.545 for
+molecular weight, 0.639 for heavy-atom count, 0.221 for clogP and 0.077 for
+hydrogen-bond donors; the Joback fragmentation status is valid for 90.2 per cent
+of the benchmark and for only 78.2 per cent of its lowest decile, which is the
+trap he identified — a failed fragmentation underestimates the boiling point and
+so pulls the molecule into a low-boiling selection precisely because the
+calculation failed. One figure he did not have strengthens his case: restricting
+to a valid status raises Joback from 0.828 to 0.881 while weight only goes from
+0.545 to 0.585, so the status filter improves the proxy rather than merely
+guarding it. Reproduce with `scripts/boiling_point_proxies.py` (needs `thermo`
+in a throwaway environment; the script says how).
+
 ## What is in this directory
 
 | File | What it is |
