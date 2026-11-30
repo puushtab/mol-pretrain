@@ -304,21 +304,21 @@ AVERAGE = json.loads(_AVERAGE_FILE.read_text()) if _AVERAGE_FILE.exists() else {
 NAVY = "#003A5D"
 # The row labels carry the number of molecules each model was pretrained on.
 FINAL = [
-    (["released"], "Released CheMeleon · PubChem, 944k", NAVY, "s"),
-    (PUBCHEM, "Ours · PubChem, general · 25k", BLUE, "o"),
-    (draws("coconut_noleakskel_n25000"), "Ours · COCONUT, natural products · 25k", VERMILLION, "D"),
-    (draws("zinc_nplike_noleak_n25000"), "Ours · ZINC, natural-product-like · 25k", GREEN, "^"),
-    (draws("zinc_general_noleak_n25000"), "Ours · ZINC, general · 25k", OLIVE, "v"),
-    (["pyrfume_noleakskel_n8319_s0"], "Ours · Pyrfume odorants · 8.3k", PURPLE, "D"),
+    (["released"], "Released · PubChem, 944k", NAVY, "s"),
+    (PUBCHEM, "PubChem, general · 25k", BLUE, "o"),
+    (draws("coconut_noleakskel_n25000"), "COCONUT, natural products · 25k", VERMILLION, "D"),
+    (draws("zinc_nplike_noleak_n25000"), "ZINC, natural-product-like · 25k", GREEN, "^"),
+    (draws("zinc_general_noleak_n25000"), "ZINC, general · 25k", OLIVE, "v"),
+    (["pyrfume_noleakskel_n8319_s0"], "Pyrfume odorants · 8.3k", PURPLE, "D"),
     (
         draws("pubchem_volatilelike_noleakskel_n25000"),
-        "Ours · PubChem, volatile-like · 25k",
+        "PubChem, volatile-like · 25k",
         ORANGE,
         "s",
     ),
     (
         draws("pubchem_joback_noleakskel_n25000"),
-        "Ours · PubChem, lowest boiling point · 25k",
+        "PubChem, lowest boiling point · 25k",
         SKY,
         "^",
     ),
@@ -394,6 +394,18 @@ def final_figure() -> None:
         ax.set_ylim(len(FINAL) - 0.5, -0.5)
         ax.set_yticks(range(len(FINAL)))
         ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
+        if key == keys[0]:
+            ax.text(
+                -0.03,
+                1.025,
+                "CheMeleon pretrained on:",
+                transform=ax.transAxes,
+                fontsize=8.6,
+                fontweight="bold",
+                color=INK,
+                ha="right",
+                va="bottom",
+            )
         ax.tick_params(axis="y", length=0)
         ax.locator_params(axis="x", nbins=4)
         thin_grid(ax)
