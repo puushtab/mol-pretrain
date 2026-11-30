@@ -455,12 +455,12 @@ def final_figure() -> None:
                 color=INK,
                 lw=1.6,
                 ls=(0, (4, 2)),
-                label="Chemprop + descriptors: its average score",
+                label="Chemprop + descriptors (average)",
             ),
             Patch(
                 facecolor="#F1F1F1",
                 edgecolor="none",
-                label="grey band: how uncertain that average is (95% interval)",
+                label="grey band: its 95% interval",
             ),
             Line2D(
                 [],
@@ -468,7 +468,7 @@ def final_figure() -> None:
                 color=RED,
                 lw=1.4,
                 ls=(0, (1, 1.6)),
-                label="always predicting the average value (error panels)",
+                label="always predicting the average",
             ),
             Line2D(
                 [],
@@ -478,7 +478,7 @@ def final_figure() -> None:
                 mfc=MUTED,
                 lw=1.3,
                 ms=6,
-                label="a pretrained model: average score and its 95% interval",
+                label="a pretrained model, 95% interval",
             ),
             Line2D(
                 [],
@@ -488,7 +488,7 @@ def final_figure() -> None:
                 mfc=MUTED,
                 ls="none",
                 ms=6,
-                label="filled: reliably different from Chemprop + descriptors",
+                label="filled: reliably different from it",
             ),
             Line2D(
                 [],
@@ -503,7 +503,7 @@ def final_figure() -> None:
             ),
         ],
         loc="lower center",
-        bbox_to_anchor=(0.5, 0.155),
+        bbox_to_anchor=(centre, 0.155),
         ncol=2,
         fontsize=7.8,
         handlelength=2.6,
