@@ -71,7 +71,84 @@ PAIR_NAMES = {
 PANEL = {
     "esol": "ESOL, solubility (lower is better)",
     "bbbp": "BBBP, blood-brain barrier (higher is better)",
+    "lipophilicity": "Lipophilicity, logD (lower is better)",
 }
+# The third benchmark, added 30 November. Its cells live in their own directory
+# because sd.load_cells checks that every arm under runs/finetune_stage_d holds
+# EXACTLY the registered grid of task, label count and split; a third task there
+# fails that check and would stop the other two figures being drawn at all.
+LIPO_RUNS = RUNS / "finetune_lipo"
+LIPO_METRIC = "RMSE, logD"
+# corpus in the manifest -> the column key of COLUMNS. One entry per column.
+LIPO_CORPUS = {
+    "scratch": "scratch",
+    "zinc_general_noleak": "zinc_general",
+    "zinc_nplike_noleak": "zinc_nplike",
+    "coconut_noleak": "coconut",
+    "pubchem": "pubchem",
+    "released": "released",
+    "chemprop_descriptors": "chemprop_descriptors",
+}
+
+
+def lipophilicity_scores(runs: Path = LIPO_RUNS) -> dict[str, pd.Series] | None:
+    """Per-split score of every column at full labels, or None if not run yet.
+
+    Read with Stage D's own `read_cell`, so a short predictions.csv or a
+    mislabelled directory is refused here exactly as it is there. Only the
+    splits the Stage D design registers are returned: the task config runs ten
+    and the figure draws the same five as ESOL and BBBP, so the three panels
+    are one design. `lipophilicity_check` reports what the other five say.
+    """
+    found = sorted(runs.glob("*__lipophilicity__*/manifest.json"))
+    if not found:
+        return None
+    rows = []
+    for manifest in found:
+        cell = sd.read_cell(manifest.parent)
+        key = LIPO_CORPUS.get(cell["corpus"])
+        if key is None:
+            raise SystemExit(f"{cell['run']} is not a column of the Stage D slide")
+        rows.append(cell | {"arm": key})
+    cells = pd.DataFrame(rows)
+    block = cells[(cells["labels"] == "all") & (cells["split"] < sd.N_SPLITS)]
+    if block.empty:
+        return None
+    column = sd.scored_on(block)
+    out = {}
+    for key, *_ in COLUMNS:
+        mine = block[block.arm == key]
+        if mine.empty:
+            return None
+        scores = mine.groupby("split")[column].mean().sort_index()
+        if list(scores.index) != list(range(sd.N_SPLITS)):
+            return None  # still running
+        out[key] = scores
+    return out
+
+
+def lipophilicity_check(runs: Path = LIPO_RUNS) -> str:
+    """What the five splits the figure does not draw say, as one line."""
+    found = sorted(runs.glob("*__lipophilicity__*/manifest.json"))
+    rows = []
+    for manifest in found:
+        cell = sd.read_cell(manifest.parent)
+        key = LIPO_CORPUS.get(cell["corpus"])
+        if key is not None:
+            rows.append(cell | {"arm": key})
+    if not rows:
+        return "no cells"
+    cells = pd.DataFrame(rows)
+    block = cells[(cells["labels"] == "all") & (cells["split"] >= sd.N_SPLITS)]
+    if block.empty:
+        return "splits 5-9 not run"
+    column = sd.scored_on(block)
+    means = {
+        key: block[block.arm == key].groupby("split")[column].mean().mean()
+        for key, *_ in COLUMNS
+        if not block[block.arm == key].empty
+    }
+    return ", ".join(f"{key} {value:.3f}" for key, value in means.items())
 
 
 def signed(value: float, digits: int = 3) -> str:
@@ -177,11 +254,17 @@ def caption(fig: plt.Figure, text: str) -> None:
 
 
 def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
+    lipo = lipophilicity_scores()
+    # Three panels when the third benchmark has been run, two when it has not.
+    if lipo is None:
+        places = [(0.218, "esol", 0.295), (0.605, "bbbp", 0.295)]
+    else:
+        places = [(0.205, "esol", 0.18), (0.445, "bbbp", 0.18), (0.685, "lipophilicity", 0.18)]
     fig = plt.figure(figsize=(WIDTH, HEIGHT))
     rows = np.arange(len(COLUMNS))[::-1]  # first column on top
-    for left, task in ((0.218, "esol"), (0.605, "bbbp")):
-        ax = frame(fig, left, 0.29, 0.295, 0.6)
-        scores = arm_scores(cells, task)
+    for left, task, width in places:
+        ax = frame(fig, left, 0.29, width, 0.6)
+        scores = lipo if task == "lipophilicity" else arm_scores(cells, task)
         every = np.concatenate([s.to_numpy() for s in scores.values()])
         pad = (every.max() - every.min()) * 0.07
         ax.set_xlim(every.min() - pad, every.max() + pad)
@@ -202,7 +285,8 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
             )  # fmt: skip
             ax.text(
                 1.035, y + 0.1, f"{values.mean():.3f}", transform=ax.get_yaxis_transform(),
-                ha="left", va="center", fontsize=16, color=INK, fontweight="bold",
+                ha="left", va="center", fontsize=16 if len(places) == 2 else 13.5, color=INK,
+                fontweight="bold",
             )  # fmt: skip
             if task == "esol":
                 where = ax.get_yaxis_transform()
@@ -215,8 +299,18 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
                     fontsize=12, color=INK_SOFT,
                 )  # fmt: skip
         ax.set_yticks([])
-        ax.set_title(PANEL[task], fontsize=17, color=INK, loc="left", pad=14)
-        ax.set_xlabel(sd.TASKS[task]["metric"], fontsize=14, color=INK_SOFT, labelpad=8)
+        ax.set_title(
+            PANEL[task], fontsize=17 if len(places) == 2 else 14.5, color=INK, loc="left", pad=14
+        )
+        metric = LIPO_METRIC if task == "lipophilicity" else sd.TASKS[task]["metric"]
+        ax.set_xlabel(metric, fontsize=14, color=INK_SOFT, labelpad=8)
+    third = (
+        ""
+        if lipo is None
+        else "\nLipophilicity: 4,200 measured logD, added 30 November, the same five splits. "
+        "Only 18% of its molecules are in the pretraining pool, against 73% for BBBP and 93% "
+        "for ESOL,\nso it is the benchmark where pretraining has least to carry over."
+    )
     caption(
         fig,
         "All training labels. Small dots: the five scaffold splits, pretraining draws averaged "
@@ -226,7 +320,7 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
         "Every pretrained row is the same CheMeleon network and recipe; only the corpus differs. "
         "PubChem 25k: two draws.\n"
         "PubChem 1M: the checkpoint the CheMeleon authors released, one encoder. "
-        "Grey squares: no pretraining.",
+        "Grey squares: no pretraining." + third,
     )
     save(fig, stem)
 
@@ -317,6 +411,14 @@ def main() -> None:
     if missing:
         raise SystemExit(f"Stage D is not complete: {missing}")
     plt.rcParams["font.family"] = "DejaVu Sans"
+    lipo = lipophilicity_scores()
+    if lipo is None:
+        print("lipophilicity: not drawn, no complete set of cells under", LIPO_RUNS)
+    else:
+        print("lipophilicity, splits 0-4 (drawn):")
+        for key, *_ in COLUMNS:
+            print(f"  {key:<22} {lipo[key].mean():.3f}")
+        print("lipophilicity, splits 5-9 (held back as a check):", lipophilicity_check())
     scores_figure(with_released(cells, args.record), args.out_dir / "stage_d_slide_scores")
     differences_figure(cells, args.out_dir / "stage_d_slide_differences")
 

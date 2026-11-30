@@ -252,7 +252,9 @@ def main() -> None:
     if zinc.exists():
         found = digest(zinc)
         label = "ok" if found == ZINC_SAMPLE_DIGEST else f"DIFFERS (yours {found})"
-        print(f"zinc sample:\n  {str(zinc.relative_to(ROOT)):<58} {label}")
+        # NC_DATA_DIR may sit outside the repo, as it does on the cluster.
+        shown = zinc.relative_to(ROOT) if ROOT in zinc.parents else zinc
+        print(f"zinc sample:\n  {str(shown):<58} {label}")
         if label != "ok":
             problems += 1
             print("  A different draw is not wrong, but it is not the one the numbers came from.")
