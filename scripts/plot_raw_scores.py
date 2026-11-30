@@ -327,7 +327,7 @@ FINAL = [
 
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
-    keys = ["origin", "ptp1b", "vpc"]
+    keys = ["origin", "vpc", "ptp1b"]
     fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.95))
     fig.subplots_adjust(left=0.335, right=0.985, top=0.765, bottom=0.375, wspace=0.14)
     ahead = behind = total = splits = 0
