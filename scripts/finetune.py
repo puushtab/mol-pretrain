@@ -132,7 +132,9 @@ def code_fingerprint() -> dict:
 CODE_SHA256 = code_fingerprint()
 
 
-def arm_name(init: str, descriptors: bool = False, freeze_epochs: int = 0) -> str:
+def arm_name(
+    init: str, descriptors: bool = False, freeze_epochs: int = 0, fixed_epochs: int = 0
+) -> str:
     """What this arm is called on disk. A checkpoint is named by its run.
 
     A recipe that differs gets a name that differs, so two arms trained
@@ -143,6 +145,8 @@ def arm_name(init: str, descriptors: bool = False, freeze_epochs: int = 0) -> st
         base = f"{base}_descriptors"
     if freeze_epochs > 0:
         base = f"{base}_delayed{freeze_epochs}"
+    if fixed_epochs > 0:
+        base = f"{base}_fixed{fixed_epochs}"
     return base
 
 
@@ -486,6 +490,7 @@ def fit_cell(
     accelerator: str,
     descriptors: np.ndarray | None = None,
     freeze_epochs: int = 0,
+    early_stopping: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, list[dict], dict]:
     """Train one model and predict the test subset.
 
@@ -563,9 +568,13 @@ def fit_cell(
         keeper = ModelCheckpoint(
             dirpath=scratch, monitor="val_loss", mode="min", save_top_k=1, save_last=False
         )
-        stopper = EarlyStopping(monitor="val_loss", mode="min", patience=PATIENCE)
         curve = history_callback()
-        callbacks = [keeper, stopper, curve]
+        callbacks = [keeper, curve]
+        if early_stopping:
+            # The protocol recipe. --fixed-epochs leaves it out: the run then
+            # goes to its cap and the best validation checkpoint is still the
+            # one scored, which is how chemprop trains by default.
+            callbacks.insert(1, EarlyStopping(monitor="val_loss", mode="min", patience=PATIENCE))
         if freeze_epochs > 0:
             callbacks.append(freeze_callback(freeze_epochs, passes))
         # One epoch of the recipe is `passes` passes of the trainer. Validation
@@ -632,7 +641,8 @@ def fit_cell(
             float(keeper.best_model_score) if keeper.best_model_score is not None else None
         ),
         "max_epochs": max_epochs,
-        "patience": PATIENCE,
+        "patience": PATIENCE if early_stopping else None,
+        "early_stopping": early_stopping,
         "batch_size": BATCH,
         "init_lr": INIT_LR,
         "max_lr": MAX_LR,
@@ -686,6 +696,17 @@ def main() -> None:
         "the one that makes our own effect attributable.",
     )
     parser.add_argument(
+        "--fixed-epochs",
+        type=int,
+        default=0,
+        help="a sensitivity arm, never part of the headline comparison: train "
+        "for exactly this many recipe epochs with NO early stopping, and score "
+        "the best validation checkpoint. 50 is chemprop's published default. "
+        "Everything else is the protocol recipe, so the arm isolates the "
+        "stopping rule. It is named <arm>_fixedN and can never share a row "
+        "with the protocol arm.",
+    )
+    parser.add_argument(
         "--max-epochs",
         type=int,
         default=MAX_EPOCHS,
@@ -709,7 +730,10 @@ def main() -> None:
     readable = parseable(smiles)
     classification = cfg["task_type"] == "classification"
 
-    arm = arm_name(args.init, args.descriptors, args.freeze_epochs)
+    if args.fixed_epochs > 0:
+        # The cap IS the recipe here, and the cooldown is set from it.
+        args.max_epochs = args.fixed_epochs
+    arm = arm_name(args.init, args.descriptors, args.freeze_epochs, args.fixed_epochs)
     computed = mordred_descriptors(task, smiles) if args.descriptors else None
     if computed is not None:
         print(f"  {computed.shape[1]} raw descriptors per molecule")
@@ -802,6 +826,7 @@ def main() -> None:
                     args.accelerator,
                     computed,
                     args.freeze_epochs,
+                    early_stopping=args.fixed_epochs == 0,
                 )
 
                 columns = {

@@ -111,7 +111,16 @@ def main() -> None:
     parser.add_argument("--split-seed", type=int, action="append", default=None)
     parser.add_argument("--label-count", action="append", default=None)
     parser.add_argument("--out", type=Path, default=RUNS / "finetune")
+    parser.add_argument(
+        "--train-only",
+        action="store_true",
+        help="a sensitivity arm: fit on the drawn training labels alone and "
+        "leave the validation labels unused, exactly the labels a neural arm "
+        "spends on its weights. Named forest_trainonly. It measures how much "
+        "of the forest's lead is the extra twelve percent of labels.",
+    )
     args = parser.parse_args()
+    arm = "forest_trainonly" if args.train_only else "forest"
 
     cfg = load_config(args.task_config)
     task = cfg["name"]
@@ -154,9 +163,13 @@ def main() -> None:
                 *drawn, classes=target if cfg["task_type"] == "classification" else None
             )
             repaired = not np.array_equal(drawn_val, label_budget(*drawn)[1])
-            train_idx = np.concatenate([drawn_train, drawn_val])
+            train_idx = (
+                np.asarray(drawn_train)
+                if args.train_only
+                else np.concatenate([drawn_train, drawn_val])
+            )
             label = "all" if count is None else count
-            run = args.out / f"forest__{task}__split{split_seed}__n{label}"
+            run = args.out / f"{arm}__{task}__split{split_seed}__n{label}"
             file_sha = split_file_digest(splits_dir, split_seed)
             if (run / "predictions.csv").exists():
                 differs = identity_mismatch(
@@ -196,13 +209,13 @@ def main() -> None:
             (run / "manifest.json").write_text(
                 json.dumps(
                     build_manifest_fields(
-                        corpus="forest",
+                        corpus=arm,
                         size=None,
                         pretrain_seed=None,
                         seed=split_seed,
                         task=task,
                         label_count=count,
-                        arm="forest",
+                        arm=arm,
                         method="forest",
                         n_train=int(len(train_idx)),
                         n_val=0,
@@ -219,7 +232,7 @@ def main() -> None:
                         split_file_sha256=file_sha,
                         trees=TREES,
                         fingerprint="morgan r2 2048 bits",
-                        used_validation_labels=True,
+                        used_validation_labels=not args.train_only,
                         # A forest has no epochs, steps or checkpoint. What
                         # Amendment 16 changes for it is the draw, and this
                         # says whether this cell's draw is one that changed.
