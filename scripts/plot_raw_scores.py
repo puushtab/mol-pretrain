@@ -294,8 +294,116 @@ def figure(stem: str, keys: list[str], series, headline: str, lead: str, extra: 
         print(f"  {label:<44} better {votes.count(1)}, worse {votes.count(-1)}, of {len(votes)}")
 
 
+FINAL = [
+    (PUBCHEM, "PubChem, general", BLUE, "o"),
+    (draws("coconut_noleakskel_n25000"), "COCONUT, natural products", VERMILLION, "D"),
+    (draws("zinc_nplike_noleak_n25000"), "ZINC, natural-product-like", GREEN, "^"),
+    (draws("zinc_general_noleak_n25000"), "ZINC, general", OLIVE, "v"),
+    (["pyrfume_noleakskel_n8319_s0"], "Pyrfume odorants", PURPLE, "D"),
+    (draws("pubchem_volatilelike_noleakskel_n25000"), "PubChem, volatile-like", ORANGE, "s"),
+    (draws("pubchem_joback_noleakskel_n25000"), "PubChem, lowest boiling point", SKY, "^"),
+]
+
+
+def final_figure() -> None:
+    """One score per model, at the largest label budget, beside Chemprop + descriptors."""
+    keys = ["origin", "ptp1b", "vpc"]
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 3.9))
+    fig.subplots_adjust(left=0.235, right=0.985, top=0.75, bottom=0.2, wspace=0.14)
+    ahead = behind = total = splits = 0
+    for mark, ax, key in zip("abc", axes, keys, strict=True):
+        name, directory, tasks, metric, budgets, _unit = BENCH[key]
+        frame = load(directory, tasks, metric)
+        higher, budget = metric == "auroc", budgets[-1]
+        scored = set(frame["arm"].unique().to_list())
+        reference, ref_half = raw(frame, [REFERENCE], budget)
+        ax.axvspan(reference - ref_half, reference + ref_half, color="#EDEDED", lw=0, zorder=1)
+        ax.axvline(reference, color=INK, lw=1.6, ls=(0, (4, 2)), zorder=2)
+        for y, (arms, _label, colour, marker) in enumerate(FINAL):
+            have = [a for a in arms if a in scored]
+            if not have:
+                ax.text(
+                    0.5,
+                    y,
+                    "not run",
+                    transform=ax.get_yaxis_transform(),
+                    fontsize=7,
+                    color=MUTED,
+                    style="italic",
+                    ha="center",
+                    va="center",
+                )
+                continue
+            mean, half = raw(frame, have, budget)
+            verdict = beats(frame, have, budget, higher)
+            splits = max(splits, per_split(frame, have, budget).height)
+            total, ahead, behind = total + 1, ahead + (verdict == 1), behind + (verdict == -1)
+            ax.errorbar(mean, y, xerr=half, fmt="none", ecolor=colour, elinewidth=1.3, zorder=3)
+            ax.plot(
+                [mean],
+                [y],
+                marker=marker,
+                ms=6.5,
+                ls="none",
+                mec=colour,
+                mew=1.3,
+                mfc=colour if verdict else "white",
+                zorder=4,
+            )
+        ax.set_ylim(len(FINAL) - 0.5, -0.5)
+        ax.set_yticks(range(len(FINAL)))
+        ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
+        ax.tick_params(axis="y", length=0)
+        ax.locator_params(axis="x", nbins=4)
+        thin_grid(ax)
+        ax.set_title(
+            f"({mark}) {name.split(',')[0]}",
+            loc="left",
+            pad=13,
+            color=INK,
+            fontweight="bold",
+            fontsize=8.8,
+        )
+        size = "all labels" if budget < 0 else f"{int(budget):,} labels"
+        better = "AUROC, right is better" if higher else "RMSE, left is better"
+        ax.text(
+            0,
+            1.025,
+            f"{size} · {better}",
+            transform=ax.transAxes,
+            fontsize=7.4,
+            color=MUTED,
+            va="bottom",
+        )
+    title(
+        fig,
+        "Pretrained models against Chemprop + descriptors, with the most labels",
+        f"One score per model. {ahead} of {total} are reliably better than Chemprop + "
+        f"descriptors, {behind} reliably worse.\nDashed line: Chemprop + descriptors. Filled "
+        "marker: reliably different from it, split by split. Open: not.",
+        y=0.99,
+    )
+    note(
+        fig,
+        f"Mean over the {splits} splits; bars and the grey band are 95% intervals of the mean, a "
+        "spread every model shares. Vapour pressure on the repaired splits.\nBiological origin "
+        "is fine-tuned on 5,000 labels, the largest budget run. PTP1B in potency units, vapour "
+        "pressure in log10 mmHg.",
+        y=0.012,
+    )
+    caption = (
+        "Raw score of each pretrained model at the largest label budget, beside Chemprop given "
+        "the 1,613 Mordred descriptors (dashed line, grey band its 95% interval). Each point is "
+        f"the mean over the {splits} splits, models of one corpus averaged inside a split. A "
+        "filled marker means the paired difference against Chemprop + descriptors has a 95% "
+        f"interval excluding zero. {ahead} of {total} are reliably better, {behind} worse."
+    )
+    print(save(fig, "raw_final", caption=caption))
+
+
 def main() -> None:
     use()
+    final_figure()
     figure(
         "raw_corpora",
         ["origin", "ptp1b", "vpc"],
