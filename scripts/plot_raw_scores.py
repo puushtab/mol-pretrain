@@ -361,21 +361,23 @@ def final_figure() -> None:
         floor = AVERAGE.get(tasks[0]) if not higher else None
         if floor is not None:
             low, high = ax.get_xlim()
-            if floor < high + 0.6 * (high - low):
+            on_scale = floor < high + 0.6 * (high - low)
+            if on_scale:
                 ax.axvline(floor, color=RED, lw=1.4, ls=(0, (1, 1.6)), zorder=2)
                 ax.set_xlim(low, max(high, floor + 0.06 * (high - low)))
-            else:
-                ax.text(
-                    0.5,
-                    -0.225,
-                    f"average guess: {floor:.1f}, off this scale →",
-                    transform=ax.transAxes,
-                    fontsize=7.4,
-                    color=RED,
-                    ha="center",
-                    va="top",
-                    fontweight="bold",
-                )
+            ax.text(
+                0.5,
+                -0.225,
+                f"average guess: {floor:.2f} (dotted line)"
+                if on_scale
+                else f"average guess: {floor:.1f}, off this scale →",
+                transform=ax.transAxes,
+                fontsize=7.4,
+                color=RED,
+                ha="center",
+                va="top",
+                fontweight="bold",
+            )
         ax.set_ylim(len(FINAL) - 0.5, -0.5)
         ax.set_yticks(range(len(FINAL)))
         ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
