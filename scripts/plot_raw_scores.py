@@ -329,7 +329,7 @@ def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "ptp1b", "vpc"]
     fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.95))
-    fig.subplots_adjust(left=0.315, right=0.985, top=0.765, bottom=0.375, wspace=0.14)
+    fig.subplots_adjust(left=0.335, right=0.985, top=0.765, bottom=0.375, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -396,17 +396,16 @@ def final_figure() -> None:
         ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
         if key == keys[0]:
             ax.text(
-                -0.03,
+                -0.143,
                 1.025,
                 "CheMeleon pretrained on:",
                 transform=ax.transAxes,
-                fontsize=8.6,
-                fontweight="bold",
+                fontsize=8,
                 color=INK,
                 ha="right",
                 va="bottom",
             )
-        ax.tick_params(axis="y", length=0)
+        ax.tick_params(axis="y", length=0, pad=14)
         ax.locator_params(axis="x", nbins=4)
         thin_grid(ax)
         ax.set_title(
