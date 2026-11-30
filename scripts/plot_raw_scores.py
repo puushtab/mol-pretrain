@@ -328,8 +328,8 @@ FINAL = [
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "vpc", "ptp1b"]
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.95))
-    fig.subplots_adjust(left=0.335, right=0.985, top=0.765, bottom=0.375, wspace=0.14)
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 5.1))
+    fig.subplots_adjust(left=0.335, right=0.985, top=0.865, bottom=0.405, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -445,18 +445,6 @@ def final_figure() -> None:
         va="top",
         ha="center",
     )
-    fig.text(
-        centre,
-        0.938,
-        f"One score per model. {ahead} of {total} are reliably better than Chemprop + "
-        f"descriptors, {behind} reliably worse.\nThe filled or open marker gives the verdict: "
-        "a bar that overlaps the grey band is not a tie.",
-        fontsize=8,
-        color=MUTED,
-        va="top",
-        ha="center",
-        linespacing=1.35,
-    )
     from matplotlib.patches import Patch
 
     fig.legend(
@@ -515,7 +503,7 @@ def final_figure() -> None:
             ),
         ],
         loc="lower center",
-        bbox_to_anchor=(0.5, 0.115),
+        bbox_to_anchor=(0.5, 0.155),
         ncol=2,
         fontsize=7.8,
         handlelength=2.6,
@@ -523,12 +511,15 @@ def final_figure() -> None:
     )
     note(
         fig,
-        f"Averages are over the {splits} train/test splits. An interval says where the average "
-        'would land with other splits. "Reliably different" is tested split by split.\n'
-        "Biological origin: 5,000 labels, the largest budget run. PTP1B in potency units; "
-        "vapour pressure in log10 mmHg, repaired splits.\n"
-        "The released model's own pretraining set contains 98% of the vapour-pressure molecules, "
-        "27% of PTP1B and 17% of biological origin.",
+        f"One score per model: {ahead} of {total} are reliably better than Chemprop + "
+        f"descriptors, {behind} reliably worse. The filled or open marker gives that verdict,\n"
+        "so a bar that overlaps the grey band is not a tie. Averages are over the "
+        f"{splits} train/test splits; an interval says where the average would land with\n"
+        'other splits, and "reliably different" is tested split by split. Biological origin: '
+        "5,000 labels, the largest budget run.\n"
+        "PTP1B in potency units; vapour pressure in log10 mmHg, repaired splits. The released "
+        "model's own pretraining set contains\n"
+        "98% of the vapour-pressure molecules, 27% of PTP1B and 17% of biological origin.",
         y=0.012,
     )
     caption = (
