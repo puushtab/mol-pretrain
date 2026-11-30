@@ -25,6 +25,7 @@ Writes docs/figures/raw_*.{pdf,png}.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -294,6 +295,12 @@ def figure(stem: str, keys: list[str], series, headline: str, lead: str, extra: 
         print(f"  {label:<44} better {votes.count(1)}, worse {votes.count(-1)}, of {len(votes)}")
 
 
+RED = "#A3262A"
+# RMSE of always predicting the mean training label, from the frozen splits.
+# Written by scripts/plot_baselines.py (mean_predictor) and read here.
+_AVERAGE_FILE = ROOT / "docs" / "results" / "per-run" / "mean-predictor.json"
+AVERAGE = json.loads(_AVERAGE_FILE.read_text()) if _AVERAGE_FILE.exists() else {}
+
 FINAL = [
     (PUBCHEM, "PubChem, general", BLUE, "o"),
     (draws("coconut_noleakskel_n25000"), "COCONUT, natural products", VERMILLION, "D"),
@@ -350,6 +357,25 @@ def final_figure() -> None:
                 mfc=colour if verdict else "white",
                 zorder=4,
             )
+        # What always answering the average training value would score, for the error panels.
+        floor = AVERAGE.get(tasks[0]) if not higher else None
+        if floor is not None:
+            low, high = ax.get_xlim()
+            if floor < high + 0.6 * (high - low):
+                ax.axvline(floor, color=RED, lw=1.4, ls=(0, (1, 1.6)), zorder=2)
+                ax.set_xlim(low, max(high, floor + 0.06 * (high - low)))
+            else:
+                ax.text(
+                    0.5,
+                    -0.225,
+                    f"average guess: {floor:.1f}, off this scale →",
+                    transform=ax.transAxes,
+                    fontsize=7.4,
+                    color=RED,
+                    ha="center",
+                    va="top",
+                    fontweight="bold",
+                )
         ax.set_ylim(len(FINAL) - 0.5, -0.5)
         ax.set_yticks(range(len(FINAL)))
         ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
@@ -405,6 +431,14 @@ def final_figure() -> None:
                 facecolor="#F1F1F1",
                 edgecolor="none",
                 label="grey band: how uncertain that average is (95% interval)",
+            ),
+            Line2D(
+                [],
+                [],
+                color=RED,
+                lw=1.4,
+                ls=(0, (1, 1.6)),
+                label="always predicting the average value (error panels)",
             ),
             Line2D(
                 [],
