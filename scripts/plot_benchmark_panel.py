@@ -33,8 +33,24 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN_DIRS = [ROOT / "runs" / "finetune_a19", ROOT / "runs" / "finetune_bench"]
 OUT = ROOT / "docs" / "figures"
 
-BLUE, ORANGE, GREEN, NEUTRAL = "#2a78d6", "#eb6834", "#1b7f5e", "#52514e"
-INK, INK_SOFT, GRID, AXIS = "#0b0b0b", "#52514e", "#e1e0d9", "#c3c2b7"
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _figstyle import (  # noqa: E402
+    BLUE,
+    GREEN,
+    GREY,
+    HAIR,
+    INK,
+    MUTED,
+    PAGE,
+    VERMILLION,
+    use,  # noqa: E402
+)
+from _figstyle import save as save_figure  # noqa: E402
+
+ORANGE, NEUTRAL = VERMILLION, GREY
+INK_SOFT, GRID, AXIS = MUTED, HAIR, "#9A9A9A"
 REFERENCE = "chemprop_descriptors"
 
 # (row title, the task names that make it up, metric, higher_is_better, budgets)
@@ -85,7 +101,7 @@ ARMS = [
         "D",
     ),
     (
-        "ZINC natural-product-like 25k",
+        "ZINC NP-like 25k",
         [
             "zinc_nplike_noleak_n25000_s0",
             "zinc_nplike_noleak_n25000_s1",
@@ -189,13 +205,14 @@ def style(ax: plt.Axes) -> None:
 
 
 def main() -> None:
-    plt.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans"})
+    use()
     frame = load().filter(pl.col("value").is_not_null())
     columns = max(len(b[4]) for b in BENCHMARKS)
     fig, axes = plt.subplots(
-        len(BENCHMARKS), columns, figsize=(13.5, 3.2 * len(BENCHMARKS) + 2.2), squeeze=False
+        len(BENCHMARKS), columns, figsize=(PAGE, 2.0 * len(BENCHMARKS) + 1.5), squeeze=False
     )
-    fig.patch.set_facecolor("white")
+    # Set the geometry first: the row titles are placed from the axes' final positions.
+    fig.subplots_adjust(left=0.284, right=0.99, top=0.868, bottom=0.172, wspace=0.09, hspace=0.5)
 
     for row, (title, tasks, metric, higher, budgets, scale, unit) in enumerate(BENCHMARKS):
         block = frame.filter((pl.col("task").is_in(tasks)) & (pl.col("metric") == metric))
@@ -209,7 +226,7 @@ def main() -> None:
                 continue
             budget = budgets[column]
             label = "all labels" if budget is None else f"{budget:,} labels"
-            ax.set_title(label, fontsize=9.5, color=INK, loc="left")
+            ax.set_title(label, fontsize=8.2, color=INK, loc="left", fontweight="bold")
             if block.is_empty():
                 ax.text(
                     0.5,
@@ -218,7 +235,7 @@ def main() -> None:
                     transform=ax.transAxes,
                     ha="center",
                     va="center",
-                    fontsize=10,
+                    fontsize=8,
                     color=INK_SOFT,
                 )
                 ax.set_xticks([])
@@ -237,7 +254,7 @@ def main() -> None:
                     xerr=[half],
                     fmt=marker,
                     color=colour,
-                    markersize=6,
+                    markersize=4.2,
                     markeredgecolor="white",
                     markeredgewidth=1.1,
                     elinewidth=1.3,
@@ -247,16 +264,27 @@ def main() -> None:
             ax.invert_yaxis()
             if column == 0:
                 ax.set_yticks(range(len(ARMS)))
-                ax.set_yticklabels([a[0] for a in ARMS], fontsize=8.5, color=INK)
-                ax.set_ylabel(title, fontsize=9.5, color=INK, labelpad=10)
+                ax.set_yticklabels([a[0] for a in ARMS], fontsize=7.6, color=INK)
+                box = ax.get_position()
+                fig.text(
+                    0.006,
+                    (box.y0 + box.y1) / 2,
+                    title,
+                    rotation=90,
+                    ha="left",
+                    va="center",
+                    fontsize=8.4,
+                    fontweight="bold",
+                    color=INK,
+                )
             else:
                 ax.set_yticks([])
             # Once per row, under the rightmost panel: repeating it collides.
             if column == len(budgets) - 1:
                 ax.set_xlabel(
-                    f"better than Chemprop + Mordred →   {unit}",
-                    fontsize=8,
-                    color=INK,
+                    f"better than Chemprop + descriptors →   {unit}",
+                    fontsize=7.6,
+                    color=INK_SOFT,
                     loc="right",
                 )
 
@@ -273,7 +301,7 @@ def main() -> None:
             marker="o",
             linestyle="none",
             markeredgecolor="white",
-            markersize=6,
+            markersize=4.2,
             label="PubChem, general library",
         ),
         Line2D(
@@ -283,7 +311,7 @@ def main() -> None:
             marker="D",
             linestyle="none",
             markeredgecolor="white",
-            markersize=6,
+            markersize=4.2,
             label="COCONUT, natural products",
         ),
         Line2D(
@@ -293,8 +321,8 @@ def main() -> None:
             marker="^",
             linestyle="none",
             markeredgecolor="white",
-            markersize=6,
-            label="ZINC, with and without a natural-product filter",
+            markersize=4.2,
+            label="ZINC, filtered and general",
         ),
         Line2D(
             [],
@@ -303,7 +331,7 @@ def main() -> None:
             marker="o",
             linestyle="none",
             markeredgecolor="white",
-            markersize=6,
+            markersize=4.2,
             label="Not pretrained",
         ),
     ]
@@ -312,46 +340,48 @@ def main() -> None:
         loc="lower center",
         ncol=4,
         frameon=False,
-        fontsize=8.5,
+        fontsize=7.6,
         labelcolor=INK,
-        bbox_to_anchor=(0.5, 0.045),
+        bbox_to_anchor=(0.54, 0.066),
+        handletextpad=0.3,
+        columnspacing=1.4,
     )
     fig.suptitle(
         "Does pretraining beat simply handing the model the descriptors?",
-        fontsize=12.5,
+        fontsize=9.5,
         color=INK,
-        x=0.012,
+        x=0.008,
         ha="left",
         fontweight="bold",
-        y=0.985,
+        y=0.99,
     )
     fig.text(
-        0.012,
-        0.952,
-        "Every mark is a difference against Chemprop given the same 1,613 Mordred descriptors CheMeleon is "
-        "pretrained to predict. Right of zero is better, on all three benchmarks.",
-        fontsize=9,
-        color=INK,
+        0.008,
+        0.957,
+        "Every mark is a difference against Chemprop given the same 1,613 Mordred descriptors "
+        "that CheMeleon is pretrained to predict.\nRight of zero is better, on all three "
+        "benchmarks.",
+        fontsize=8,
+        color=MUTED,
+        linespacing=1.4,
         ha="left",
         va="top",
     )
     fig.text(
-        0.012,
-        0.012,
-        "Mean and 95% interval over ten frozen scaffold splits; corpus draws of one condition averaged inside a "
-        "split first, and tasks that share splits averaged inside a split before pairing.\n"
-        "Sign flipped for RMSE so that right is better throughout. An empty panel is work not yet run, not a "
-        "null result.",
-        fontsize=7.5,
+        0.008,
+        0.01,
+        "Mean and 95% interval over the ten frozen scaffold splits; corpus draws of one "
+        "condition are averaged inside a split first, and tasks that share\nsplits are averaged "
+        "inside a split before pairing. Differences in error are sign-flipped, so right is "
+        "better throughout. An empty panel is work\nnot yet run, not a null result.",
+        fontsize=7.4,
         color=INK_SOFT,
         ha="left",
         va="bottom",
     )
-    fig.subplots_adjust(left=0.185, right=0.99, top=0.90, bottom=0.115, wspace=0.08, hspace=0.42)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    for suffix in ("png", "pdf"):
-        fig.savefig(OUT / f"benchmark_panel.{suffix}", dpi=300, facecolor="white")
+    save_figure(fig, "benchmark_panel")
     print(OUT / "benchmark_panel.png")
 
 

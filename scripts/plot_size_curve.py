@@ -65,6 +65,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+import sys as _sys
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -75,9 +77,12 @@ from natural_compounds.config import load_config
 from natural_compounds.metrics import score, scored_column
 from natural_compounds.paths import CONFIGS, ROOT, RUNS
 
-BLUE, ORANGE = "#2a78d6", "#eb6834"
-NEUTRAL = "#52514e"
-INK, INK_SOFT, GRID, AXIS = "#0b0b0b", "#52514e", "#e1e0d9", "#c3c2b7"
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _figstyle import BLUE, GREY, HAIR, INK, MUTED, VERMILLION  # noqa: E402
+from _figstyle import use as _use_house_style  # noqa: E402
+
+ORANGE, NEUTRAL = VERMILLION, GREY
+INK_SOFT, GRID, AXIS = MUTED, HAIR, "#9A9A9A"
 
 SIZES = [500, 1000, 5000, 10000, 25000, 50000, 100000]
 RELEASED_SIZE = 944286
@@ -826,7 +831,8 @@ def main() -> None:
             args.suffix += "_registered" if amended.exists() else ""
     cells = load_cells(runs, method, low_labels)
 
-    plt.rcParams.update({"pdf.fonttype": 42, "svg.fonttype": "none", "font.family": "DejaVu Sans"})
+    _use_house_style()
+    plt.rcParams.update({"svg.fonttype": "none"})
     out_dir = args.out_dir or runs / "figures"
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / f"{method.stem}{args.suffix}"

@@ -57,6 +57,10 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+# One hue per corpus, the same as on the slides (docs/slides/check-in-1.tex). The
+# axis label under every mark names the corpus too, so nothing rests on hue alone.
+import sys as _sys
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -67,10 +71,11 @@ from natural_compounds.config import load_config
 from natural_compounds.metrics import RANKING, score
 from natural_compounds.paths import CONFIGS, ROOT, RUNS
 
-# One hue per corpus, the same as on the slides (docs/slides/check-in-1.tex). The
-# axis label under every mark names the corpus too, so nothing rests on hue alone.
-PUBCHEM, NEUTRAL = "#2a78d6", "#52514e"
-INK, INK_SOFT, GRID, AXIS = "#0b0b0b", "#52514e", "#e1e0d9", "#c3c2b7"
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _figstyle import BLUE, GREEN, GREY, HAIR, INK, MUTED, VERMILLION  # noqa: E402
+
+PUBCHEM, NEUTRAL = BLUE, GREY
+INK_SOFT, GRID, AXIS = MUTED, HAIR, "#9A9A9A"
 
 SIZE = 25000
 SEEDS = (0, 1, 2)
@@ -85,7 +90,8 @@ ARMS = [
     ("zinc_nplike", "zinc_nplike_noleak", "ZINC\nNP-like"),
     ("coconut", "coconut_noleak", "COCONUT"),
 ]
-COLOUR = {"zinc_general": "#eb6834", "zinc_nplike": "#eda100", "coconut": "#1baf7a"}
+# One colour per corpus, shared with every other figure in docs/figures.
+COLOUR = {"zinc_general": GREEN, "zinc_nplike": "#8E7CC3", "coconut": VERMILLION}
 # b minus a, so each reads as "what the second corpus adds over the first".
 PAIRS = [
     ("zinc_general", "zinc_nplike", "NP-like − general\n(the filter, within ZINC)"),

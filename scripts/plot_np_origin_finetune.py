@@ -15,18 +15,29 @@ split first and intervals are 95 percent t-intervals over the ten splits.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import polars as pl
+from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 from scipy import stats
 
-BLUE, ORANGE, NEUTRAL = "#2a78d6", "#eb6834", "#52514e"
-INK, INK_SOFT, GRID, AXIS = "#0b0b0b", "#52514e", "#e1e0d9", "#c3c2b7"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _figstyle import (  # noqa: E402
+    BLUE,
+    GREY,
+    HAIR,
+    INK,
+    MUTED,
+    PAGE,
+    VERMILLION,
+    use,  # noqa: E402
+)
+from _figstyle import save as save_figure  # noqa: E402
+
+ORANGE, NEUTRAL = VERMILLION, GREY
+INK_SOFT, GRID, AXIS = MUTED, HAIR, "#9A9A9A"
 KEYS = ["task", "seed", "label_count"]
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "figures"
@@ -59,21 +70,21 @@ def contrast(frame: pl.DataFrame, a: list[str], b: list[str], budget: int) -> tu
 
 
 def style(ax: plt.Axes, axis: str) -> None:
-    ax.grid(True, axis=axis, color=GRID, linewidth=0.6)
+    ax.grid(True, axis=axis, color=GRID, linewidth=0.5)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color(AXIS)
-        ax.spines[side].set_linewidth(0.8)
-    ax.tick_params(colors=INK_SOFT, labelsize=8.5, length=3, width=0.8, color=AXIS)
+        ax.spines[side].set_linewidth(0.6)
+    ax.tick_params(colors=AXIS, labelcolor=INK, labelsize=7.6, length=2.4, width=0.6)
+
+
+CAPTIONS: dict = {}
 
 
 def save(fig: plt.Figure, stem: str) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    for suffix in ("png", "pdf"):
-        fig.savefig(OUT / f"{stem}.{suffix}", dpi=300, facecolor="white")
-    print(OUT / f"{stem}.png")
+    print(save_figure(fig, stem, caption=CAPTIONS.get(stem)))
 
 
 def arms_figure(fine: pl.DataFrame) -> None:
@@ -83,14 +94,13 @@ def arms_figure(fine: pl.DataFrame) -> None:
         ("PubChem 25k", P25, BLUE, "o", True),
         ("COCONUT 5k", C5, ORANGE, "D", True),
         ("PubChem 5k", P5, BLUE, "o", True),
-        ("Chemprop + Mordred descriptors", ["chemprop_descriptors"], NEUTRAL, "o", True),
+        ("Chemprop + descriptors", ["chemprop_descriptors"], NEUTRAL, "o", True),
         ("Chemprop, small network", ["chemprop"], NEUTRAL, "o", True),
         ("Morgan fingerprints + forest", ["forest"], NEUTRAL, "o", True),
     ]
     budgets = [100, 500, 1000, 5000]
-    fig, axes = plt.subplots(1, 4, figsize=(12.5, 4.7), sharey=True)
-    fig.patch.set_facecolor("white")
-    for ax, budget in zip(axes, budgets, strict=True):
+    fig, axes = plt.subplots(1, 4, figsize=(PAGE, 3.3), sharey=True)
+    for mark, ax, budget in zip("abcd", axes, budgets, strict=True):
         style(ax, "x")
         ax.axvline(0, color=INK_SOFT, linewidth=0.9, zorder=1)
         for y, (_, names, colour, marker, filled) in enumerate(rows):
@@ -101,69 +111,85 @@ def arms_figure(fine: pl.DataFrame) -> None:
                 xerr=[half],
                 fmt=marker,
                 color=colour,
-                markersize=6.5,
+                markersize=4.5,
                 markerfacecolor=colour if filled else "white",
                 markeredgecolor="white" if filled else colour,
-                markeredgewidth=1.2 if filled else 1.6,
-                elinewidth=1.4,
+                markeredgewidth=0.7 if filled else 1.0,
+                elinewidth=1.3,
                 zorder=3,
             )
-        ax.axhline(4.5, color=AXIS, linewidth=0.8, linestyle=(0, (3, 3)))
-        ax.set_title(f"{budget:,} labels", fontsize=10.5, color=INK, loc="left", fontweight="bold")
+        ax.axhline(4.5, color=AXIS, linewidth=0.6, linestyle=(0, (3, 3)))
+        ax.set_title(
+            f"({mark}) {budget:,} labels", fontsize=8.6, color=INK, loc="left", fontweight="bold"
+        )
         ax.set_xlim(-10, 10)
         ax.set_xticks([-5, 0, 5])
-        ax.set_xlabel("AUROC points vs no pretraining", fontsize=9, color=INK)
+        ax.set_xlabel("AUROC points", fontsize=7.8, color=INK_SOFT, labelpad=3)
     axes[0].set_yticks(range(len(rows)))
-    axes[0].set_yticklabels([r[0] for r in rows], fontsize=9, color=INK)
+    axes[0].set_yticklabels([r[0] for r in rows], fontsize=7.8, color=INK)
     axes[0].set_ylim(-0.6, len(rows) - 0.4)
-    axes[0].text(-9.6, 4.62, "not pretrained", fontsize=7.5, color=INK_SOFT, va="bottom")
-    axes[0].text(-9.6, 4.38, "pretrained", fontsize=7.5, color=INK_SOFT, va="top")
+    axes[-1].text(9.6, 4.58, "not pretrained", fontsize=7, color=INK_SOFT, va="bottom", ha="right")
+    axes[-1].text(9.6, 4.42, "pretrained", fontsize=7, color=INK_SOFT, va="top", ha="right")
     fig.suptitle(
-        "Fine-tuning on the natural-product origin benchmark: pretraining helps a little; "
-        "COCONUT and PubChem are the same",
-        fontsize=11.5,
+        "Pretraining helps on biological origin; COCONUT and PubChem cannot be told apart",
+        fontsize=9.5,
         color=INK,
-        x=0.012,
+        x=0.008,
         ha="left",
         fontweight="bold",
         y=0.985,
     )
     fig.text(
-        0.012,
-        0.915,
-        "Each point: a model minus the same network with no pretraining (right of zero = better). "
-        "Benchmark: plant / fungal / bacterial origin of 60,170 natural products.",
-        fontsize=8.8,
-        color=INK,
+        0.008,
+        0.925,
+        "Each point is a model minus the same network with no pretraining, so right of zero is "
+        "better. Benchmark: plant, fungal and\nbacterial origin of 60,170 natural products.",
+        fontsize=8,
+        color=INK_SOFT,
         ha="left",
         va="top",
+        linespacing=1.4,
     )
     fig.text(
-        0.012,
-        0.012,
-        "Mean and 95% interval over ten scaffold splits, the three origin tasks averaged inside each "
-        "split. 1,320 fine-tuning cells. COCONUT: one corpus draw per size, benchmark molecules "
-        "removed; PubChem: two draws per size.",
-        fontsize=7.5,
+        0.008,
+        0.015,
+        "Mean and 95% interval over the ten scaffold splits, the three origin tasks averaged "
+        "inside each split; 1,320 fine-tuning cells. COCONUT: one corpus\ndraw per size, "
+        "benchmark molecules removed. PubChem: two draws per size, benchmark molecules retained.",
+        fontsize=7.4,
         color=INK_SOFT,
         ha="left",
         va="bottom",
+        linespacing=1.45,
     )
-    fig.subplots_adjust(left=0.185, right=0.99, top=0.80, bottom=0.17, wspace=0.07)
+    fig.subplots_adjust(left=0.218, right=0.99, top=0.745, bottom=0.235, wspace=0.08)
+    CAPTIONS["np_origin_finetune_arms"] = (
+        "Pretraining improves on the untrained network on the biological-origin benchmark, and "
+        "the natural-product corpus is not distinguishable from the general one. Each point is "
+        "an arm minus the same architecture trained from scratch, in AUROC points, paired over "
+        "the ten frozen Murcko-scaffold splits, with the three origin tasks (plant, fungal, "
+        "bacterial) averaged inside a split before pairing; bars are 95% Student-t intervals "
+        "over splits. Rows above the dashed line were not pretrained. At every budget the "
+        "COCONUT and PubChem intervals overlap each other heavily, which means the design does "
+        "not separate them rather than that they are equal. COCONUT draws have had the "
+        "benchmark molecules removed; the PubChem draws shown here have not, an asymmetry that "
+        "favours PubChem if it matters at all."
+    )
     save(fig, "np_origin_finetune_arms")
 
 
 def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
     panels = [
-        ("Fine-tuning, 25,000 molecules", fine, C25, P25, [100, 500, 1000, 5000]),
-        ("Fine-tuning, 5,000 molecules", fine, C5, P5, [100, 500, 1000, 5000]),
-        ("Linear probe, 25,000 molecules", probe, C25, P25, [100, 500, 1000]),
+        ("Fine-tuned, 25k corpus", fine, C25, P25, [100, 500, 1000, 5000]),
+        ("Fine-tuned, 5k corpus", fine, C5, P5, [100, 500, 1000, 5000]),
+        ("Linear probe, 25k corpus", probe, C25, P25, [100, 500, 1000]),
     ]
     fig, axes = plt.subplots(
-        1, 3, figsize=(12.5, 4.5), sharey=True, gridspec_kw={"width_ratios": [4, 4, 3]}
+        1, 3, figsize=(PAGE, 3.2), sharey=True, gridspec_kw={"width_ratios": [4, 4, 3]}
     )
-    fig.patch.set_facecolor("white")
-    for ax, (title, frame, coconut, pubchem, budgets) in zip(axes, panels, strict=True):
+    for mark, ax, (title, frame, coconut, pubchem, budgets) in zip(
+        "abc", axes, panels, strict=True
+    ):
         style(ax, "y")
         ax.axhline(0, color=INK_SOFT, linewidth=0.9, zorder=1)
         for x, budget in enumerate(budgets):
@@ -174,10 +200,10 @@ def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
                 yerr=[half],
                 fmt="o",
                 color=NEUTRAL,
-                markersize=6.5,
+                markersize=4.5,
                 markeredgecolor="white",
-                markeredgewidth=1.2,
-                elinewidth=1.4,
+                markeredgewidth=0.7,
+                elinewidth=1.3,
                 zorder=3,
             )
             mean, half = contrast(frame, coconut, pubchem, budget)
@@ -187,19 +213,19 @@ def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
                 yerr=[half],
                 fmt="D",
                 color=ORANGE,
-                markersize=6.5,
+                markersize=4.5,
                 markeredgecolor="white",
-                markeredgewidth=1.2,
-                elinewidth=1.4,
+                markeredgewidth=0.7,
+                elinewidth=1.3,
                 zorder=4,
             )
         ax.set_xticks(range(len(budgets)))
         ax.set_xticklabels([f"{b:,}" for b in budgets])
         ax.set_xlim(-0.5, len(budgets) - 0.5)
         ax.set_ylim(-7.2, 4.2)
-        ax.set_title(title, fontsize=10.5, color=INK, loc="left", fontweight="bold")
-        ax.set_xlabel("Labelled training molecules", fontsize=9, color=INK)
-    axes[0].set_ylabel("Difference in AUROC points", fontsize=9, color=INK)
+        ax.set_title(f"({mark}) {title}", fontsize=8.4, color=INK, loc="left", fontweight="bold")
+        ax.set_xlabel("labelled training molecules", fontsize=7.8, color=INK_SOFT, labelpad=3)
+    axes[0].set_ylabel("difference in AUROC points", fontsize=7.8, color=INK_SOFT, labelpad=3)
     handles = [
         Line2D(
             [],
@@ -207,9 +233,9 @@ def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
             color=NEUTRAL,
             marker="o",
             markeredgecolor="white",
-            markersize=6.5,
-            linewidth=1.4,
-            label="Noise: PubChem sample A minus PubChem sample B (same corpus, redrawn)",
+            markersize=4.5,
+            linewidth=1.3,
+            label="noise floor: one PubChem draw minus another",
         ),
         Line2D(
             [],
@@ -217,8 +243,8 @@ def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
             color=ORANGE,
             marker="D",
             markeredgecolor="white",
-            markersize=6.5,
-            linewidth=1.4,
+            markersize=4.5,
+            linewidth=1.3,
             label="COCONUT minus PubChem",
         ),
     ]
@@ -227,45 +253,62 @@ def noise_figure(fine: pl.DataFrame, probe: pl.DataFrame) -> None:
         loc="lower center",
         ncol=2,
         frameon=False,
-        fontsize=8.8,
+        fontsize=7.8,
         labelcolor=INK,
-        bbox_to_anchor=(0.5, 0.07),
+        handlelength=2.0,
+        columnspacing=2.0,
+        bbox_to_anchor=(0.56, 0.115),
     )
     fig.suptitle(
-        "COCONUT vs PubChem is no bigger than the noise from redrawing PubChem",
-        fontsize=11.5,
+        "COCONUT against PubChem is no bigger than redrawing PubChem",
+        fontsize=9.5,
         color=INK,
-        x=0.012,
+        x=0.008,
         ha="left",
         fontweight="bold",
         y=0.985,
     )
     fig.text(
-        0.012,
-        0.915,
-        "Natural-product origin benchmark. If natural-product pretraining helped, the orange points "
-        "would sit clearly above zero and above the grey ones.",
-        fontsize=8.8,
-        color=INK,
+        0.008,
+        0.925,
+        "Biological-origin benchmark. If pretraining on natural products helped, the orange "
+        "points would sit clearly above zero\nand above the grey ones. They do not.",
+        fontsize=8,
+        color=INK_SOFT,
         ha="left",
         va="top",
+        linespacing=1.4,
     )
     fig.text(
+        0.008,
         0.012,
-        0.012,
-        "Mean and 95% interval over ten scaffold splits, three origin tasks averaged inside each split. "
-        "COCONUT is one draw against the mean of two PubChem draws. The probe is exploratory.",
-        fontsize=7.5,
+        "Mean and 95% interval over the ten scaffold splits, the three origin tasks averaged "
+        "inside each split.\nCOCONUT is one draw against the mean of two PubChem draws. The "
+        "linear probe in (c) is exploratory and was not pre-registered.",
+        fontsize=7.4,
         color=INK_SOFT,
         ha="left",
         va="bottom",
+        linespacing=1.45,
     )
-    fig.subplots_adjust(left=0.06, right=0.99, top=0.80, bottom=0.25, wspace=0.06)
+    fig.subplots_adjust(left=0.085, right=0.985, top=0.745, bottom=0.315, wspace=0.07)
+    CAPTIONS["np_origin_corpus_vs_noise"] = (
+        "The difference between pretraining on natural products and on general chemistry is no "
+        "larger than the difference between two draws of general chemistry. Grey: one PubChem "
+        "draw minus another, which differ only in the molecules each draw took. Orange: COCONUT "
+        "minus the mean of those two PubChem draws. Both are AUROC differences in points, "
+        "paired over the ten frozen Murcko-scaffold splits with the three origin tasks averaged "
+        "inside a split, and bars are 95% Student-t intervals over splits. At every budget in "
+        "every panel the orange interval overlaps the grey one, so the corpus difference is "
+        "inside the noise the design cannot resolve. (a) and (b) fine-tune the whole network at "
+        "two corpus sizes; (c) freezes the encoder and fits a linear probe, which was "
+        "exploratory and not pre-registered."
+    )
     save(fig, "np_origin_corpus_vs_noise")
 
 
 def main() -> None:
-    plt.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans"})
+    use()
     fine = load(ROOT / "runs" / "finetune_a19" / "results_per_run.csv")
     probe = load(ROOT / "runs" / "probe_np" / "results_per_run.csv")
     arms_figure(fine)

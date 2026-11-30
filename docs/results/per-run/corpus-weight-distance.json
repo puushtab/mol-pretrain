@@ -1,0 +1,10 @@
+{
+  "coconut_noleakskel_n25000_s0": 283.28833000000014,
+  "pubchem_n25000_s0": 137.51552000000007,
+  "pubchem_volatilelike_noleakskel_n10000_s0": 51.400519999999986,
+  "pubchem_volatilelike_noleakskel_n25000_s0": 51.578160000000004,
+  "pubchem_volatilelike_noleakskel_n50000_s0": 51.578160000000004,
+  "pyrfume_noleakskel_n8319_s0": 32.97747999999998,
+  "zinc_general_noleak_n25000_s0": 163.24487000000005,
+  "zinc_nplike_noleak_n25000_s0": 91.84967999999996
+}
