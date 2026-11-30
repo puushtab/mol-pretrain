@@ -308,8 +308,8 @@ FINAL = [
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "ptp1b", "vpc"]
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 3.9))
-    fig.subplots_adjust(left=0.235, right=0.985, top=0.75, bottom=0.2, wspace=0.14)
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.5))
+    fig.subplots_adjust(left=0.235, right=0.985, top=0.785, bottom=0.33, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -317,7 +317,7 @@ def final_figure() -> None:
         higher, budget = metric == "auroc", budgets[-1]
         scored = set(frame["arm"].unique().to_list())
         reference, ref_half = raw(frame, [REFERENCE], budget)
-        ax.axvspan(reference - ref_half, reference + ref_half, color="#EDEDED", lw=0, zorder=1)
+        ax.axvspan(reference - ref_half, reference + ref_half, color="#E3E3E3", lw=0, zorder=1)
         ax.axvline(reference, color=INK, lw=1.6, ls=(0, (4, 2)), zorder=2)
         for y, (arms, _label, colour, marker) in enumerate(FINAL):
             have = [a for a in arms if a in scored]
@@ -379,16 +379,72 @@ def final_figure() -> None:
         fig,
         "Pretrained models against Chemprop + descriptors, with the most labels",
         f"One score per model. {ahead} of {total} are reliably better than Chemprop + "
-        f"descriptors, {behind} reliably worse.\nDashed line: Chemprop + descriptors. Filled "
-        "marker: reliably different from it, split by split. Open: not.",
+        f"descriptors, {behind} reliably worse.\nThe filled or open marker gives the verdict: a bar "
+        "that overlaps the grey band is not by itself a tie.",
         y=0.99,
+    )
+    from matplotlib.patches import Patch
+
+    fig.legend(
+        handles=[
+            Line2D(
+                [],
+                [],
+                color=INK,
+                lw=1.6,
+                ls=(0, (4, 2)),
+                label="Chemprop + descriptors: its average score",
+            ),
+            Patch(
+                facecolor="#E3E3E3",
+                edgecolor="none",
+                label="grey band: how uncertain that average is (95% interval)",
+            ),
+            Line2D(
+                [],
+                [],
+                color=MUTED,
+                marker="o",
+                mfc=MUTED,
+                lw=1.3,
+                ms=6,
+                label="a pretrained model: average score and its 95% interval",
+            ),
+            Line2D(
+                [],
+                [],
+                color=MUTED,
+                marker="o",
+                mfc=MUTED,
+                ls="none",
+                ms=6,
+                label="filled: reliably different from Chemprop + descriptors",
+            ),
+            Line2D(
+                [],
+                [],
+                color=MUTED,
+                marker="o",
+                mfc="white",
+                mew=1.3,
+                ls="none",
+                ms=6,
+                label="open: not reliably different",
+            ),
+        ],
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.095),
+        ncol=2,
+        fontsize=7.8,
+        handlelength=2.6,
+        columnspacing=2.0,
     )
     note(
         fig,
-        f"Mean over the {splits} splits; bars and the grey band are 95% intervals of the mean, a "
-        "spread every model shares. Vapour pressure on the repaired splits.\nBiological origin "
-        "is fine-tuned on 5,000 labels, the largest budget run. PTP1B in potency units, vapour "
-        "pressure in log10 mmHg.",
+        f"Averages are over the {splits} train/test splits. An interval says where the average "
+        'would land with other splits. "Reliably different" is tested split by split.\n'
+        "Biological origin: 5,000 labels, the largest budget run. PTP1B in potency units; "
+        "vapour pressure in log10 mmHg, repaired splits.",
         y=0.012,
     )
     caption = (
