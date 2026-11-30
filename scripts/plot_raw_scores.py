@@ -317,7 +317,7 @@ def final_figure() -> None:
         higher, budget = metric == "auroc", budgets[-1]
         scored = set(frame["arm"].unique().to_list())
         reference, ref_half = raw(frame, [REFERENCE], budget)
-        ax.axvspan(reference - ref_half, reference + ref_half, color="#E3E3E3", lw=0, zorder=1)
+        ax.axvspan(reference - ref_half, reference + ref_half, color="#F1F1F1", lw=0, zorder=1)
         ax.axvline(reference, color=INK, lw=1.6, ls=(0, (4, 2)), zorder=2)
         for y, (arms, _label, colour, marker) in enumerate(FINAL):
             have = [a for a in arms if a in scored]
@@ -402,7 +402,7 @@ def final_figure() -> None:
                 label="Chemprop + descriptors: its average score",
             ),
             Patch(
-                facecolor="#E3E3E3",
+                facecolor="#F1F1F1",
                 edgecolor="none",
                 label="grey band: how uncertain that average is (95% interval)",
             ),
