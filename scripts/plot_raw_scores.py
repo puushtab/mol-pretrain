@@ -316,7 +316,7 @@ def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "ptp1b", "vpc"]
     fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.7))
-    fig.subplots_adjust(left=0.235, right=0.985, top=0.785, bottom=0.36, wspace=0.14)
+    fig.subplots_adjust(left=0.235, right=0.985, top=0.765, bottom=0.36, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -387,7 +387,7 @@ def final_figure() -> None:
         ax.set_title(
             f"({mark}) {name.split(',')[0]}",
             loc="left",
-            pad=13,
+            pad=17,
             color=INK,
             fontweight="bold",
             fontsize=8.8,
