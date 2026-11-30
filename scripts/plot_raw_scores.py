@@ -301,22 +301,35 @@ RED = "#A3262A"
 _AVERAGE_FILE = ROOT / "docs" / "results" / "per-run" / "mean-predictor.json"
 AVERAGE = json.loads(_AVERAGE_FILE.read_text()) if _AVERAGE_FILE.exists() else {}
 
+NAVY = "#003A5D"
+# The row labels carry the number of molecules each model was pretrained on.
 FINAL = [
-    (PUBCHEM, "PubChem, general", BLUE, "o"),
-    (draws("coconut_noleakskel_n25000"), "COCONUT, natural products", VERMILLION, "D"),
-    (draws("zinc_nplike_noleak_n25000"), "ZINC, natural-product-like", GREEN, "^"),
-    (draws("zinc_general_noleak_n25000"), "ZINC, general", OLIVE, "v"),
-    (["pyrfume_noleakskel_n8319_s0"], "Pyrfume odorants", PURPLE, "D"),
-    (draws("pubchem_volatilelike_noleakskel_n25000"), "PubChem, volatile-like", ORANGE, "s"),
-    (draws("pubchem_joback_noleakskel_n25000"), "PubChem, lowest boiling point", SKY, "^"),
+    (["released"], "Released CheMeleon · PubChem, 944k", NAVY, "s"),
+    (PUBCHEM, "Ours · PubChem, general · 25k", BLUE, "o"),
+    (draws("coconut_noleakskel_n25000"), "Ours · COCONUT, natural products · 25k", VERMILLION, "D"),
+    (draws("zinc_nplike_noleak_n25000"), "Ours · ZINC, natural-product-like · 25k", GREEN, "^"),
+    (draws("zinc_general_noleak_n25000"), "Ours · ZINC, general · 25k", OLIVE, "v"),
+    (["pyrfume_noleakskel_n8319_s0"], "Ours · Pyrfume odorants · 8.3k", PURPLE, "D"),
+    (
+        draws("pubchem_volatilelike_noleakskel_n25000"),
+        "Ours · PubChem, volatile-like · 25k",
+        ORANGE,
+        "s",
+    ),
+    (
+        draws("pubchem_joback_noleakskel_n25000"),
+        "Ours · PubChem, lowest boiling point · 25k",
+        SKY,
+        "^",
+    ),
 ]
 
 
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "ptp1b", "vpc"]
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.7))
-    fig.subplots_adjust(left=0.235, right=0.985, top=0.765, bottom=0.36, wspace=0.14)
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.95))
+    fig.subplots_adjust(left=0.315, right=0.985, top=0.765, bottom=0.375, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -370,7 +383,7 @@ def final_figure() -> None:
                 -0.225,
                 f"average guess: {floor:.2f} (dotted line)"
                 if on_scale
-                else f"average guess: {floor:.1f}, off this scale →",
+                else f"average guess: {floor:.1f}, off scale →",
                 transform=ax.transAxes,
                 fontsize=7.4,
                 color=RED,
@@ -475,7 +488,7 @@ def final_figure() -> None:
             ),
         ],
         loc="lower center",
-        bbox_to_anchor=(0.5, 0.095),
+        bbox_to_anchor=(0.5, 0.115),
         ncol=2,
         fontsize=7.8,
         handlelength=2.6,
@@ -486,7 +499,9 @@ def final_figure() -> None:
         f"Averages are over the {splits} train/test splits. An interval says where the average "
         'would land with other splits. "Reliably different" is tested split by split.\n'
         "Biological origin: 5,000 labels, the largest budget run. PTP1B in potency units; "
-        "vapour pressure in log10 mmHg, repaired splits.",
+        "vapour pressure in log10 mmHg, repaired splits.\n"
+        "The released model's own pretraining set contains 98% of the vapour-pressure molecules, "
+        "27% of PTP1B and 17% of biological origin.",
         y=0.012,
     )
     caption = (
