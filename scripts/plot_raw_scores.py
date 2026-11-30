@@ -460,7 +460,7 @@ def final_figure() -> None:
             Patch(
                 facecolor="#F1F1F1",
                 edgecolor="none",
-                label="grey band: its 95% interval",
+                label="grey band: 95% interval of the dashed line",
             ),
             Line2D(
                 [],
@@ -488,7 +488,7 @@ def final_figure() -> None:
                 mfc=MUTED,
                 ls="none",
                 ms=6,
-                label="filled: reliably different from it",
+                label="filled: reliably different from Chemprop + desc.",
             ),
             Line2D(
                 [],
@@ -499,15 +499,16 @@ def final_figure() -> None:
                 mew=1.3,
                 ls="none",
                 ms=6,
-                label="open: not reliably different",
+                label="open: not reliably different from Chemprop + desc.",
             ),
         ],
-        loc="lower center",
-        bbox_to_anchor=(centre, 0.155),
+        loc="lower right",
+        bbox_to_anchor=(0.995, 0.155),
         ncol=2,
         fontsize=7.8,
-        handlelength=2.6,
-        columnspacing=2.0,
+        handlelength=2.2,
+        handletextpad=0.5,
+        columnspacing=1.3,
     )
     note(
         fig,
