@@ -1,0 +1,25 @@
+{
+  "corpus": "pubchem_joback",
+  "size": 25000,
+  "seed": 2,
+  "cached": 944286,
+  "after_cleaning": 944283,
+  "property_envelope": {
+    "charged_atoms": {
+      "max": 0,
+      "kept_by_this_bound_alone": 862803
+    }
+  },
+  "after_property_filter": 862803,
+  "joback_eligible": 727459,
+  "joback_dropped_invalid_fragmentation": 135344,
+  "joback_bottom_quantile": 0.1,
+  "joback_cutoff_kelvin": 607.1,
+  "after_joback_filter": 72749,
+  "benchmark_identity": "connectivity",
+  "benchmark_molecules": 2368,
+  "pool_benchmark_overlap": 1677,
+  "benchmark_overlap_removed": true,
+  "final": 25000,
+  "sample_benchmark_overlap": 0
+}

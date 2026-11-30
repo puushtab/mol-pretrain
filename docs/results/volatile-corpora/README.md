@@ -226,6 +226,56 @@ against +0.494, +0.219, +0.175), and the gap to Chemprop + descriptors narrows
 from −0.079 ± 0.128 to −0.045 ± 0.105 with all labels. Part of what the frozen
 splits attributed to those models was the split.
 
+## Five more models, launched 29 November evening
+
+Two gaps made the result above hard to exploit, and both are now being filled.
+The rule for reading them is fixed here, before any of them has finished.
+
+**Replication.** Every other corpus in the study has three draws; the volatile
+arms had one, so a small effect could not be told from the luck of the draw.
+Two further draws of `pubchem_volatilelike` at 25,000 are pretraining, giving
+that arm the same three-draw design as COCONUT and ZINC. The three draws share
+33 per cent of their molecules, because the filtered pool is only 76,439 and
+each draw takes a third of it; that is better than the ZINC natural-product-like
+arm, which shares half, and worse than a general PubChem draw, which shares
+three per cent. Pyrfume cannot be replicated this way: its pool after exclusion
+is 8,319 molecules and the single draw already takes all of them.
+
+**A better proxy.** The volatile-like rule selects on weight and polarity, and
+weight explains 0.55 of the variance in log10 vapour pressure where an
+estimated boiling point explains 0.83, or 0.88 among molecules Joback can
+fragment completely. So a null from the weight rule can always be dismissed as
+"you selected for smallness, not volatility". `pubchem_joback`
+(`configs/corpora/pubchem_joback.yaml`) selects instead on the lowest decile of
+estimated boiling point among eligible molecules, which is Léonard's rule from
+his DSSTox proposal, applied to the PubChem cache we already hold. Three draws
+are pretraining.
+
+Using PubChem rather than DSSTox is deliberate. The control this arm is
+measured against is a general draw of the **same** source, so the contrast
+isolates the selection rule. A DSSTox arm against a PubChem control would
+confound the rule with the change of library, which is the objection Léonard's
+own control design raises; this arm answers "does the better proxy help?" and
+not "is DSSTox the better library?".
+
+What the Joback selection looks like, measured: 727,459 of the cleaned,
+uncharged PubChem molecules have a valid fragmentation, 135,344 do not and are
+dropped, and the lowest decile of the eligible ones is Tb ≤ 607 K, leaving
+72,749 to draw from after 1,677 benchmark molecules are removed. One number
+worth recording beside Léonard's: his DSSTox decile cuts at about 521 K against
+607 K here, so his source really does hold lighter matter than PubChem. That is
+a measured argument for DSSTox, and it is the reason this arm cannot settle the
+DSSTox question — only the proxy question.
+
+**How to read the result when it lands.** The comparison is each arm against a
+general PubChem draw of the same size on the repaired vapour-pressure splits,
+paired over the ten splits, three draws per side. If the Joback arm does not
+separate from general PubChem there, the volatile hypothesis has been tested
+with the best proxy available, on a benchmark that tests the right chemistry,
+with replication on both sides, and the null stands on all three counts at once.
+If it does separate, the selection rule matters and the DSSTox chain is worth
+its six pretrainings.
+
 ## Two checks run after the result, on 29 November
 
 **The comparison was tilted against the volatile arms, and it did not matter.**

@@ -79,6 +79,13 @@ def connectivity_manifest_path(corpus: str) -> Path:
     return cache_dir() / f"{corpus}.connectivity.manifest.json"
 
 
+def joback_path(corpus: str) -> Path:
+    """Where a cache's estimated boiling points live, written by
+    `scripts/joback_boiling_points.py`. A sidecar keyed on `source_row`, for the
+    reason the connectivity key is one: the pubchem cache must not be rewritten."""
+    return cache_dir() / f"{corpus}.joback.parquet"
+
+
 def properties_path(corpus: str) -> Path:
     """Where a cache's whole-molecule properties live: weight, polarity, charge.
 

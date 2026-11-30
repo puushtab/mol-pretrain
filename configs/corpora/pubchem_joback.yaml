@@ -1,0 +1,54 @@
+# PubChem restricted to its lowest decile of estimated boiling point: the
+# sharpest volatility selection we can make from a source we already hold.
+#
+# WHY THIS EXISTS. The first volatile arm, pubchem_volatilelike, selects on
+# molecular weight and polarity. Measured on our own benchmark by
+# scripts/boiling_point_proxies.py, weight explains 0.55 of the variance in
+# log10 vapour pressure while an estimated boiling point explains 0.83, and
+# 0.88 among molecules whose fragmentation is complete. So this arm selects on
+# the better proxy, and a null here is worth much more than a null from a
+# weight cut-off: it cannot be dismissed as "you selected for smallness".
+#
+# The rule is Léonard's, from his DSSTox proposal of 29 November, applied to
+# the PubChem cache rather than to DSSTox. That substitution is deliberate and
+# it is what makes the arm interpretable: the control it is compared against is
+# a general draw of the SAME source, so the contrast isolates the selection
+# rule. Comparing a DSSTox selection against a PubChem control would confound
+# the rule with the change of library, which is exactly the objection his own
+# control design raises.
+#
+# THE RULE, fixed on 29 November 2026 before any model was pretrained on it:
+#
+#   joback_valid                 Joback matched every atom of the molecule
+#   joback_bottom_quantile 0.1   the lowest decile of estimated boiling point,
+#                                taken over the eligible molecules only
+#
+# The eligibility test carries the weight. Joback returns a number even when it
+# has not fragmented the whole molecule, and an incomplete fragmentation
+# UNDERESTIMATES the boiling point, so an unfiltered decile fills up with
+# molecules that are there because the calculation failed. On our benchmark the
+# status is valid for 90.2 per cent of molecules overall and for only 78.2 per
+# cent of the lowest decile. Léonard found this trap; we reproduced it.
+#
+# WHAT THE SELECTION LOOKS LIKE, measured on the cache: 788,725 of 944,286
+# molecules have a valid fragmentation (83.5 per cent), and their lowest decile
+# is Tb <= 612.2 K. Worth recording beside Léonard's number for DSSTox, whose
+# own decile cuts at about 521 K: PubChem's light end really is heavier than
+# DSSTox's, which is a measured argument for his source and not against this
+# arm. This arm answers "does the better proxy help?", not "is DSSTox better?".
+#
+# Same source file and cache as the pubchem corpus, so this arm and its control
+# differ in the selection rule and in nothing else.
+name: pubchem_joback
+cache_from: pubchem
+source: data/raw/pubchem/cleaned_pubchem_1MM.smiles
+format: smiles_list
+smiles_column: null
+reference: https://zenodo.org/records/15733575
+clean:
+  max_smiles_length: 150
+  drop_multifragment: true
+filter:
+  properties:
+    charged_atoms: {max: 0}
+  joback_bottom_quantile: 0.1

@@ -57,13 +57,18 @@ def check(cfg: dict[str, Any], path: Path) -> None:
 
     if kind == "corpora":
         filters = cfg.get("filter") or {}
-        for key in ("np_likeness_top_quantile", "benchmark_proximity_top_quantile"):
+        for key in (
+            "np_likeness_top_quantile",
+            "benchmark_proximity_top_quantile",
+            "joback_bottom_quantile",
+        ):
             quantile = filters.get(key)
             if quantile is not None and not 0 < quantile <= 1:
                 raise ValueError(f"{path}: {key} must be in (0, 1]")
         unknown = set(filters) - {
             "np_likeness_top_quantile",
             "benchmark_proximity_top_quantile",
+            "joback_bottom_quantile",
             "properties",
         }
         if unknown:
