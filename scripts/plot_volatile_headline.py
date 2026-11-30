@@ -151,8 +151,8 @@ def main() -> None:
             rows.append((label, size, have, against, colour, marker))
     first_selected = next(i for i, row in enumerate(rows) if row[3] is not None)
 
-    fig, axes = plt.subplots(1, 4, figsize=(PAGE, 3.9))
-    fig.subplots_adjust(left=0.262, right=0.99, top=0.765, bottom=0.245, wspace=0.13)
+    fig, axes = plt.subplots(1, 4, figsize=(PAGE, 4.35))
+    fig.subplots_adjust(left=0.262, right=0.99, top=0.79, bottom=0.225, wspace=0.13)
 
     splits = 0
     wins, losses, tested = [], [], 0
@@ -251,7 +251,7 @@ def main() -> None:
         )
     fig.text(
         0.626,
-        0.158,
+        0.142,
         "better than no pretraining  →    difference in RMSE, log10 mmHg  "
         "(each panel has its own scale)",
         fontsize=7.8,
@@ -260,23 +260,34 @@ def main() -> None:
         va="center",
     )
 
+    opening = (
+        "Vapour pressure, 2,368 molecules, repaired splits. Each corpus against the same "
+        "network with no pretraining; right is better.\n"
+    )
     if wins:
+        where = sorted({line.split(" at ")[1].split(":")[0] for line in wins})
+        verb = "favours" if len(wins) == 1 else "favour"
         headline = (
-            f"{len(wins)} of {tested} comparisons favour a volatile-selected corpus "
-            "over general PubChem"
+            f"{len(wins)} of {tested} comparisons {verb} a volatile-selected corpus, "
+            f"at {' and '.join(where)} only"
+        )
+        named = "; ".join(line.removeprefix("PubChem, ").replace(":", ",") for line in wins)
+        rest = tested - len(wins) - len(losses)
+        detail = (
+            f"Against the general corpus of its size: {named}; "
+            f"the other {rest} differences include zero."
         )
     else:
         headline = "No volatile-selected corpus does better than general PubChem of its size"
+        detail = (
+            "Tested directly, volatile corpus minus the general corpus of its size: "
+            f"{tested - len(losses)} of {tested} paired differences include zero, "
+            "none is above it."
+        )
     title(
         fig,
         headline,
-        "Vapour pressure, 2,368 molecules, repaired splits. Each corpus against the same "
-        "network with no pretraining; right is better.\nTested directly, volatile corpus "
-        f"minus the general corpus of its size: {tested - len(losses)} of {tested} paired "
-        "differences include zero, none is above it."
-        if not wins
-        else "Vapour pressure, 2,368 molecules, repaired splits. Each corpus against the same "
-        "network with no pretraining; right is better.",
+        opening + detail,
         y=0.99,
     )
     fig.legend(
@@ -297,7 +308,7 @@ def main() -> None:
             Line2D([], [], color=GREY, lw=0.9, ls=(0, (3.5, 2)), label="Chemprop + descriptors"),
         ],
         loc="lower center",
-        bbox_to_anchor=(0.626, 0.062),
+        bbox_to_anchor=(0.626, 0.056),
         ncol=4,
         fontsize=7.6,
         handlelength=1.9,

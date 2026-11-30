@@ -247,6 +247,23 @@ def main() -> None:
                 if stat is None:
                     continue
                 mean, half, _ = stat
+                if arms == ["forest"] and metric == "rmse" and abs(mean) > 0.5:
+                    # A full unit behind on vapour pressure: drawn, it would set the
+                    # row's scale and flatten everything the row is there to show.
+                    ax.text(
+                        0.5,
+                        y,
+                        f"off this scale: {mean:+.2f}",
+                        transform=ax.get_yaxis_transform(),
+                        ha="center",
+                        va="center",
+                        fontsize=6.8,
+                        color=INK_SOFT,
+                        style="italic",
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.2},
+                        zorder=5,
+                    )
+                    continue
                 drawn += [mean - half, mean + half]
                 ax.errorbar(
                     [mean],
@@ -373,7 +390,7 @@ def main() -> None:
         "Mean and 95% interval over the ten frozen scaffold splits; corpus draws of one "
         "condition are averaged inside a split first, and tasks that share\nsplits are averaged "
         "inside a split before pairing. Differences in error are sign-flipped, so right is "
-        "better throughout. An empty panel is work\nnot yet run, not a null result.",
+        "better throughout. Every arm has\nnow run on every benchmark.",
         fontsize=7.4,
         color=INK_SOFT,
         ha="left",

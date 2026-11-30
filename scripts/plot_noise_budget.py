@@ -107,7 +107,7 @@ BENCHMARKS = [
 # (column in the table, legend label, colour, marker, line style, is an effect)
 SERIES = [
     ("effect_pretraining", "effect: pretraining", BLUE, "o", "-", True),
-    ("effect_corpus", "effect: corpus (COCONUT vs PubChem)", VERMILLION, "D", "-", True),
+    ("effect_corpus", "effect: COCONUT vs PubChem", VERMILLION, "D", "-", True),
     ("sd_split", "noise: split, raw", GREY, "^", (0, (1, 1.5)), False),
     ("sd_split_paired", "noise: split, paired", GREY, "v", "-", False),
     ("sd_draw", "noise: pretraining draw", GREY, "s", (0, (4, 2)), False),
@@ -246,8 +246,8 @@ def main() -> None:
     table = pl.read_csv(TABLE)
 
     use()
-    fig, axes = plt.subplots(1, 4, figsize=(PAGE, 3.75))
-    fig.subplots_adjust(left=0.055, right=0.992, top=0.725, bottom=0.30, wspace=0.27)
+    fig, axes = plt.subplots(1, 4, figsize=(PAGE, 3.95))
+    fig.subplots_adjust(left=0.055, right=0.992, top=0.74, bottom=0.335, wspace=0.27)
     have_seed = table["sd_seed"].is_not_null().any()
     for mark, ax, (key, name, _d, _t, _m, _budgets, unit, _s) in zip(
         "abcd", axes, BENCHMARKS, strict=True
@@ -288,7 +288,7 @@ def main() -> None:
 
     title(
         fig,
-        "What moves a score besides the question: four sources of noise against two effects",
+        "What moves a score besides the question: the sources of noise against two effects",
         "Each grey line is the standard deviation of one score from one source; each coloured "
         "line is an effect, as a mean over the ten splits.\nAn effect is resolved when it sits "
         "above about 0.7 of the paired split noise. Vertical axes are logarithmic.",
@@ -313,7 +313,7 @@ def main() -> None:
         handles=handles,
         loc="lower center",
         bbox_to_anchor=(0.5, 0.085),
-        ncol=3,
+        ncol=4,
         fontsize=7.6,
         handlelength=2.6,
         columnspacing=1.8,
@@ -323,7 +323,10 @@ def main() -> None:
         "Measured on general PubChem, 25,000 molecules, benchmark-free, three draws; vapour "
         "pressure in log10 mmHg. The corpus effect is an absolute value."
         + (
-            "" if have_seed else "\nTraining-seed noise is being measured and is added when scored."
+            "\nTraining-seed noise: three seeds per split on one checkpoint; for biological "
+            "origin it is measured on the plant task alone."
+            if have_seed
+            else "\nTraining-seed noise is being measured and is added when scored."
         ),
         y=0.012,
     )
@@ -335,7 +338,8 @@ def main() -> None:
         "draw), across the ten splits (split, raw), and across the ten splits after subtracting "
         "the untrained network on the same split (split, paired)"
         + (
-            ", and across three training seeds on the same split and checkpoint (training seed)"
+            ", and across three training seeds on the same split and checkpoint (training seed; "
+            "for biological origin, the plant task alone)"
             if have_seed
             else ""
         )

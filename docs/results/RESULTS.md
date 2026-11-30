@@ -18,6 +18,9 @@
 > 4. *"Pretraining is a poorer route to what the descriptors give directly."*
 >    Not supported: Chemprop + descriptors is a network forty times smaller, so
 >    the comparison mixes pretraining with size.
+>    The same-size control has since been run (audit, section 5): the statement
+>    holds on vapour pressure at 500 labels or fewer, and is reversed on
+>    biological origin.
 >
 > Also superseded: vapour pressure at 100 labels "fails its own noise check" on
 > the frozen splits only. On the repaired splits it passes at every budget, and

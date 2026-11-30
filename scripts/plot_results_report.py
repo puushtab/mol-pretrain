@@ -262,11 +262,14 @@ def fig_headline(frame):
         for row, (label, arms, colour, marker) in enumerate(HEADLINE):
             mean, half, n = contrast(frame, bench, arms, ["scratch"], budget)
             labels.append(label)
-            if n == 0:
+            # A fingerprint forest cannot count atoms, and on vapour pressure it is a
+            # full unit behind. Drawn, it would set the axis and hide every other row.
+            off_scale = arms == ["forest"] and bench.startswith("vapor") and n > 0
+            if n == 0 or off_scale:
                 ax.text(
                     0.5,
                     row,
-                    "not run on this benchmark",
+                    f"off this scale: {mean:+.2f}" if off_scale else "not run on this benchmark",
                     transform=ax.get_yaxis_transform(),
                     fontsize=7.2,
                     color=INK_SOFT,
@@ -310,8 +313,7 @@ def fig_headline(frame):
         0.008,
         0.018,
         "Dashed line: Chemprop given the 1,613 Mordred descriptors CheMeleon is pretrained to "
-        "predict. Differences in error are sign-flipped,\nso right is better throughout. An "
-        "empty row is work not run on that benchmark, not a null result.",
+        "predict. Differences in error are sign-flipped,\nso right is better throughout.",
         fontsize=7.4,
         color=INK_SOFT,
         linespacing=1.45,

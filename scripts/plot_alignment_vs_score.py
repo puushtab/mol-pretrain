@@ -5,23 +5,32 @@
 Horizontal axis: how far a pretraining corpus sits from the vapour-pressure
 benchmark, as the mean absolute gap between their molecular-weight percentiles
 (10/25/50/75/90). Vertical axis: what that corpus scored on vapour pressure
-against a general PubChem corpus of the same size, paired over the ten frozen
-splits, with the sign flipped so that up is better.
+against a general PubChem corpus of the same size, with all labels, paired over
+the ten REPAIRED splits, with the sign flipped so that up is better.
 
-If matching the benchmark's chemistry were what pretraining needs, the points
-would fall from left to right and the leftmost would sit above zero. They do
-neither. But seven corpora is seven points, and the caption says plainly what
-that can and cannot rule out: a null here is weak evidence of no relationship,
-not evidence of a strong one's absence.
+THE FIRST VERSION OF THIS FIGURE WAS ON THE FROZEN SPLITS AND SAID THE OPPOSITE.
+There the correlation was nil (r = +0.01), and the figure was titled "corpora
+that look more like the benchmark do not predict it better". That reading
+leaned on one model with an interval of +/- 0.28, on splits that never test the
+benchmark's ring-free half. On the repaired splits, with every model scored on
+30 November, the intervals are two to three times tighter and the picture has
+two halves: no corpus closer to the benchmark than general PubChem beats it,
+and the corpora further away are worse. So the title is no longer typed. It is
+chosen from the intervals at run time.
+
+Distance and source are confounded and the figure cannot separate them: the
+corpora further away than general PubChem are also drawn from other libraries
+(ZINC, COCONUT). The caption says so.
 
 The control is the best available at each size: at 25,000 molecules a general
 PubChem draw with the benchmark molecules removed, matching how the arms
 themselves were built, and at 10,000 and 50,000, where no such draw was
-pretrained, the plain general draws. Choosing one or the other at 25,000 moves
-every point by at most 0.012, which is far inside the intervals drawn.
+pretrained, the plain general draws.
 
-Molecular weights are parsed once and cached in docs/results/per-run, because
-re-reading seven corpora from the shared filesystem to redraw a figure is rude.
+A corpus with three pretrained models is placed at the distance of its first
+draw; the draws come from one pool by one rule. Molecular weights are parsed
+once and cached in docs/results/per-run, because re-reading the corpora from
+the shared filesystem to redraw a figure is rude.
 
 Writes docs/figures/alignment_vs_score.{pdf,png}.
 """
@@ -78,7 +87,7 @@ ARMS = [
     ),
     (
         "PubChem volatile-like, 25,000",
-        ["pubchem_volatilelike_noleakskel_n25000_s0"],
+        [f"pubchem_volatilelike_noleakskel_n25000_s{i}" for i in range(3)],
         PUBCHEM_25K,
         PURPLE,
         "s",
@@ -89,6 +98,13 @@ ARMS = [
         PUBCHEM_50K,
         PURPLE,
         "X",
+    ),
+    (
+        "PubChem lowest boiling point, 25,000",
+        [f"pubchem_joback_noleakskel_n25000_s{i}" for i in range(3)],
+        PUBCHEM_25K,
+        PURPLE,
+        "h",
     ),
     (
         "ZINC natural-product-like, 25,000",
@@ -153,7 +169,7 @@ def per_split(frame: pl.DataFrame, arms: list[str]) -> pl.DataFrame:
     return (
         frame.filter(
             pl.col("arm").is_in(arms)
-            & (pl.col("task") == "vapor_pressure")
+            & (pl.col("task") == "vapor_pressure_clustered")
             & (pl.col("budget") == -1.0)
         )
         .group_by("seed")
@@ -174,9 +190,12 @@ def contrast(frame, arms_a, arms_b) -> tuple[float, float, int]:
 
 def main() -> None:
     use()
-    scores = pl.read_csv(
-        ROOT / "runs" / "finetune_bench" / "results_per_run.csv", infer_schema_length=100000
-    ).with_columns(pl.col("label_count").fill_null(-1.0).alias("budget"))
+    path = ROOT / "runs" / "finetune_vp_clustered" / "results_per_run.csv"
+    if not path.exists():
+        raise SystemExit(f"{path} is missing; score that directory with scripts/evaluate.py first")
+    scores = pl.read_csv(path, infer_schema_length=100000).with_columns(
+        pl.col("label_count").cast(pl.Float64).fill_null(-1.0).alias("budget")
+    )
 
     wanted = [runs[0] for _l, runs, _p, _c, _m in ARMS] + ["pubchem_n25000_s0"]
     gap = distances(wanted)
@@ -191,11 +210,18 @@ def main() -> None:
     y = np.array([p[2] for p in points])
     r_arms, p_arms = stats.pearsonr(x, y)
     r_all, p_all = stats.pearsonr(np.append(x, pubchem_gap), np.append(y, 0.0))
+    rho, p_rho = stats.spearmanr(x, y)
+    closer = [p for p in points if p[1] < pubchem_gap]
+    further = [p for p in points if p[1] > pubchem_gap]
+    closer_better = [p for p in closer if p[2] - p[3] > 0]
+    closer_worse = [p for p in closer if p[2] + p[3] < 0]
+    further_worse = [p for p in further if p[2] + p[3] < 0]
 
-    fig, ax = plt.subplots(figsize=(PAGE, 3.3))
-    fig.subplots_adjust(left=0.118, right=0.655, top=0.76, bottom=0.265)
+    fig, ax = plt.subplots(figsize=(PAGE, 3.7))
+    fig.subplots_adjust(left=0.118, right=0.635, top=0.74, bottom=0.25)
     ax.axhspan(-abs(floor), abs(floor), color=BAND, lw=0, zorder=1)
     ax.axhline(0, color=INK, lw=0.9, zorder=2)
+    ax.axvline(pubchem_gap, color=INK, lw=0.6, ls=(0, (1, 2)), zorder=2)
     for label, dist, mean, half, colour, marker in points:
         ax.errorbar(
             dist,
@@ -220,7 +246,7 @@ def main() -> None:
         label="general PubChem (the reference)",
     )
     ax.set_xlabel(
-        "distance from the benchmark  →\n" "mean gap between molecular-weight percentiles, g/mol",
+        "distance from the benchmark  →\nmean gap between molecular-weight percentiles, g/mol",
         fontsize=8,
         color=MUTED,
         labelpad=2,
@@ -233,7 +259,7 @@ def main() -> None:
     )
     thin_grid(ax, axis="both")
     ax.set_xlim(-10, 310)
-    ax.margins(y=0.08)
+    ax.margins(y=0.1)
     handles, labels = ax.get_legend_handles_labels()
     order = [*range(1, len(handles)), 0]  # the reference reads last, after the arms
     ax.legend(
@@ -241,53 +267,77 @@ def main() -> None:
         [labels[i] for i in order],
         loc="upper left",
         bbox_to_anchor=(1.03, 1.03),
-        fontsize=7.6,
+        fontsize=7.5,
         handletextpad=0.4,
         labelspacing=0.72,
         borderpad=0,
     )
 
+    # The title is chosen from the intervals, never typed in advance.
+    if not closer_better and further and len(further_worse) == len(further):
+        headline = (
+            "No corpus closer to the benchmark than general PubChem beats it; "
+            "those further away are worse"
+        )
+    elif not closer_better and not further_worse:
+        headline = "No corpus is distinguishable from general PubChem, near the benchmark or far"
+    elif closer_better:
+        headline = (
+            f"{len(closer_better)} of {len(closer)} corpora closer to the benchmark beat "
+            "general PubChem"
+        )
+    else:
+        headline = (
+            f"No closer corpus beats general PubChem; {len(further_worse)} of {len(further)} "
+            "further away are worse"
+        )
     title(
         fig,
-        "Corpora that look more like the benchmark do not predict it better",
-        f"Seven corpora: r = {r_arms:+.2f} (p = {p_arms:.2f}); with general PubChem added, "
-        f"r = {r_all:+.2f} (p = {p_all:.2f}).\nGeneral PubChem is the furthest corpus from the "
-        "benchmark and no specialised corpus improves on it.",
+        headline,
+        f"{len(points)} corpora on the repaired splits, all labels: r = {r_arms:+.2f} "
+        f"(p = {p_arms:.2f}); with general PubChem added, r = {r_all:+.2f} (p = {p_all:.2f}).\n"
+        f"Closer than general PubChem: {len(closer)} corpora, {len(closer_better)} better, "
+        f"{len(closer_worse)} worse. Further away: {len(further)}, {len(further_worse)} worse, "
+        "and both are other libraries.",
         y=0.985,
     )
     note(
         fig,
-        f"95% Student-t intervals over the {splits} frozen scaffold splits. Grey band: two "
-        "general PubChem draws against each other.\n"
-        "With seven corpora the correlation has little power, so this figure shows no "
-        "relationship rather than establishing that none exists.",
+        f"95% Student-t intervals over the {splits} repaired splits. Grey band: two general "
+        "PubChem draws against each other. Dotted line: where general PubChem sits.\n"
+        "Distance and source library are confounded: the corpora right of the dotted line are "
+        "ZINC and COCONUT, so this cannot say which of the two costs them.",
         y=0.012,
     )
     caption = (
-        "Aligning a pretraining corpus to the benchmark's chemistry did not improve prediction "
-        "of vapour pressure. The horizontal axis is how far a corpus sits from the benchmark, "
-        "measured as the mean absolute gap between their 10th, 25th, 50th, 75th and 90th "
-        "molecular-weight percentiles; the corpora span an eight-fold range on it, from 33 to "
-        "283 g/mol. The vertical axis is that corpus minus a general PubChem corpus of the same "
-        f"size on vapour pressure, paired over the {splits} frozen Murcko-scaffold splits, with "
-        "the sign of the error flipped so that up is better; bars are 95% Student-t intervals "
-        "over splits and the grey band is the same interval between two general PubChem draws. "
-        "At 25,000 molecules the reference is a general draw with the benchmark molecules "
-        "removed, matching how the arms were built; at 10,000 and 50,000 no such draw was "
-        "pretrained, so the plain general draws are used, a choice that moves every point by at "
-        "most 0.012. General PubChem sits at the far right by construction, at zero on the "
-        "vertical axis, and no corpus closer to the benchmark reaches it. Read the correlation "
-        "carefully: with seven corpora, the test has little power, so this figure shows no "
-        "relationship rather than establishing that none exists. What it does establish is the "
-        "simpler statement the axes make directly, that the closest corpus is not the best one "
-        "and that the furthest is not beaten."
+        "Distance of a pretraining corpus from the vapour-pressure benchmark against what it "
+        "scored there. The horizontal axis is the mean absolute gap between the corpus and the "
+        "benchmark at the 10th, 25th, 50th, 75th and 90th molecular-weight percentiles. The "
+        "vertical axis is that corpus minus a general PubChem corpus of the same size, with all "
+        f"labels, paired over the {splits} repaired splits, with the sign of the error flipped "
+        "so that up is better; bars are 95% Student-t intervals over splits and the grey band "
+        "is the same interval between two general PubChem draws. General PubChem sits at "
+        f"{pubchem_gap:.0f} g/mol (dotted line), at zero by construction. Of the {len(closer)} "
+        f"corpora closer to the benchmark, {len(closer_better)} is better than general PubChem "
+        f"and {len(closer_worse)} worse; of the {len(further)} further away, "
+        f"{len(further_worse)} are worse. Across the {len(points)} corpora r = {r_arms:+.2f} "
+        f"(p = {p_arms:.2f}; Spearman {rho:+.2f}, p = {p_rho:.2f}), and r = {r_all:+.2f} "
+        f"(p = {p_all:.2f}) with general PubChem added. Two cautions. The corpora further away "
+        "are drawn from other libraries, ZINC and COCONUT, so distance and source are "
+        "confounded and the trend may be either. And the same figure on the frozen scaffold "
+        "splits, which never test a ring-free molecule, shows no trend at all (r = +0.01 on "
+        "the models available on 29 November): the trend appears only once the benchmark "
+        "tests its volatile half. At 25,000 molecules the reference is a general draw with the "
+        "benchmark molecules removed; at 10,000 and 50,000 the plain general draws are used."
     )
     print(save(fig, "alignment_vs_score", caption=caption))
     print(
-        f"  seven corpora: r={r_arms:+.3f} p={p_arms:.3f} | with PubChem: r={r_all:+.3f} p={p_all:.3f}"
+        f"  {len(points)} corpora: r={r_arms:+.3f} p={p_arms:.3f} | spearman {rho:+.3f} "
+        f"p={p_rho:.3f} | with PubChem: r={r_all:+.3f} p={p_all:.3f}"
     )
     for label, dist, mean, half, _c, _m in points:
-        print(f"  {label:<36} {dist:6.1f} g/mol   {mean:+.3f} ± {half:.3f}")
+        flag = "*" if abs(mean) > half else " "
+        print(f"  {label:<38} {dist:6.1f} g/mol   {mean:+.3f} ± {half:.3f}{flag}")
 
 
 if __name__ == "__main__":

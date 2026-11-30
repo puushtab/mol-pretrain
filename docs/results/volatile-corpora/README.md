@@ -323,3 +323,18 @@ in a throwaway environment; the script says how).
         configs/tasks/vapor_pressure.yaml configs/tasks/ptp1b.yaml
 
 Job ids are in `runs/slurm/volatile-jobs.txt`.
+
+## Update, 30 November 2026: all nine models, and one correction
+
+The two replication draws of the volatile-like corpus and the three models
+selected by estimated boiling point finished overnight. The figures are
+`docs/figures/volatile_headline.png` and `docs/figures/volatile_corpora.png`;
+the reading is in `docs/results/audit-2026-11-30.md`, section 5. In short: the
+replication confirms the null, and one comparison of twenty on the repaired
+splits favours a volatile corpus (boiling-point selection, 100 labels, +0.134 ±
+0.079), which is reported as a lead and not as an effect.
+
+One sentence above is withdrawn. Similarity to the benchmark is NOT irrelevant
+to the score: on the repaired splits the corpora further from the benchmark
+than general PubChem are worse (r = -0.86 over eight corpora). What stands is
+the narrower statement that no corpus closer than general PubChem beats it.
