@@ -472,7 +472,9 @@ def raw_figure() -> None:
 def main() -> None:
     use()
     gain_figure()
-    raw_figure()
+    # raw_figure() drew the untrained network as a series. Superseded by
+    # scripts/plot_raw_scores.py (raw_baselines), which compares against
+    # Chemprop + descriptors only.
 
 
 if __name__ == "__main__":
