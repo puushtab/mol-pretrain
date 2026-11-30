@@ -327,16 +327,16 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
     third = (
         ""
         if lipo is None
-        else "\nLipophilicity: 4,200 measured logD, added 30 November, scored on the same "
-        "five splits.\nIts molecules are far less represented in the pretraining pool than "
-        "ESOL's or BBBP's, so it is where pretraining has least to carry over."
+        else "\nLipophilicity: 4,200 measured logD, added 30 November, scored on the same five "
+        "splits. It was added after the corpora were built and\nwas NOT part of that removal: 12 "
+        "of its molecules remain in COCONUT and 22 in PubChem, none in either ZINC arm."
     )
     caption(
         fig,
         "All training labels. Small dots: the five scaffold splits, pretraining draws averaged "
         "within a split. Large mark and number: their mean.\n"
-        "Shaded: the three Stage D corpora, 25,000 molecules each, three draws, benchmark "
-        "molecules removed.\n"
+        "Shaded: the three Stage D corpora, 25,000 molecules each, three draws, with BBBP and "
+        "ESOL molecules removed.\n"
         "Every pretrained row is the same CheMeleon network and recipe; only the corpus differs. "
         "PubChem 25k: two draws.\n"
         "PubChem 1M: the checkpoint the CheMeleon authors released, one encoder. "
