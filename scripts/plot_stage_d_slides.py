@@ -73,6 +73,18 @@ PANEL = {
     "bbbp": "BBBP, blood-brain barrier (higher is better)",
     "lipophilicity": "Lipophilicity, logD (lower is better)",
 }
+# Three panels leave a third of the width each, so the titles lose the
+# parenthesis and the direction moves onto the axis label underneath.
+PANEL_SHORT = {
+    "esol": "ESOL, solubility",
+    "bbbp": "BBBP, blood-brain barrier",
+    "lipophilicity": "Lipophilicity, logD",
+}
+AXIS_LABEL = {
+    "esol": "RMSE, log(mol/L) · lower is better",
+    "bbbp": "AUROC · higher is better",
+    "lipophilicity": "RMSE, logD · lower is better",
+}
 # The third benchmark, added 30 November. Its cells live in their own directory
 # because sd.load_cells checks that every arm under runs/finetune_stage_d holds
 # EXACTLY the registered grid of task, label count and split; a third task there
@@ -257,13 +269,19 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
     lipo = lipophilicity_scores()
     # Three panels when the third benchmark has been run, two when it has not.
     if lipo is None:
-        places = [(0.218, "esol", 0.295), (0.605, "bbbp", 0.295)]
+        places = [(0.218, "esol", 0.29), (0.605, "bbbp", 0.29)]
     else:
-        places = [(0.205, "esol", 0.18), (0.445, "bbbp", 0.18), (0.685, "lipophilicity", 0.18)]
+        places = [(0.205, "esol", 0.185), (0.455, "bbbp", 0.185), (0.705, "lipophilicity", 0.185)]
     fig = plt.figure(figsize=(WIDTH, HEIGHT))
     rows = np.arange(len(COLUMNS))[::-1]  # first column on top
     for left, task, width in places:
-        ax = frame(fig, left, 0.29, width, 0.6)
+        # frame takes (left, WIDTH, BOTTOM, HEIGHT) in that order.
+        bottom, height = (0.295, 0.6) if len(places) == 2 else (0.35, 0.55)
+        ax = frame(fig, left, width, bottom, height)
+        if len(places) == 3:
+            # A third of the width takes fewer ticks before they collide.
+            ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
+            ax.tick_params(axis="x", labelsize=12.5)
         scores = lipo if task == "lipophilicity" else arm_scores(cells, task)
         every = np.concatenate([s.to_numpy() for s in scores.values()])
         pad = (every.max() - every.min()) * 0.07
@@ -285,7 +303,7 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
             )  # fmt: skip
             ax.text(
                 1.035, y + 0.1, f"{values.mean():.3f}", transform=ax.get_yaxis_transform(),
-                ha="left", va="center", fontsize=16 if len(places) == 2 else 13.5, color=INK,
+                ha="left", va="center", fontsize=16 if len(places) == 2 else 12.5, color=INK,
                 fontweight="bold",
             )  # fmt: skip
             if task == "esol":
@@ -299,17 +317,19 @@ def scores_figure(cells: pd.DataFrame, stem: Path) -> None:
                     fontsize=12, color=INK_SOFT,
                 )  # fmt: skip
         ax.set_yticks([])
-        ax.set_title(
-            PANEL[task], fontsize=17 if len(places) == 2 else 14.5, color=INK, loc="left", pad=14
-        )
-        metric = LIPO_METRIC if task == "lipophilicity" else sd.TASKS[task]["metric"]
-        ax.set_xlabel(metric, fontsize=14, color=INK_SOFT, labelpad=8)
+        if len(places) == 2:
+            ax.set_title(PANEL[task], fontsize=17, color=INK, loc="left", pad=14)
+            metric = sd.TASKS[task]["metric"]
+        else:
+            ax.set_title(PANEL_SHORT[task], fontsize=14, color=INK, loc="left", pad=12)
+            metric = AXIS_LABEL[task]
+        ax.set_xlabel(metric, fontsize=12.5 if len(places) == 3 else 14, color=INK_SOFT, labelpad=8)
     third = (
         ""
         if lipo is None
-        else "\nLipophilicity: 4,200 measured logD, added 30 November, the same five splits. "
-        "Only 18% of its molecules are in the pretraining pool, against 73% for BBBP and 93% "
-        "for ESOL,\nso it is the benchmark where pretraining has least to carry over."
+        else "\nLipophilicity: 4,200 measured logD, added 30 November, scored on the same "
+        "five splits.\nIts molecules are far less represented in the pretraining pool than "
+        "ESOL's or BBBP's, so it is where pretraining has least to carry over."
     )
     caption(
         fig,
