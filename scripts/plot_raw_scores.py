@@ -308,8 +308,8 @@ FINAL = [
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "ptp1b", "vpc"]
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.5))
-    fig.subplots_adjust(left=0.235, right=0.985, top=0.785, bottom=0.33, wspace=0.14)
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.7))
+    fig.subplots_adjust(left=0.235, right=0.985, top=0.785, bottom=0.36, wspace=0.14)
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -365,11 +365,17 @@ def final_figure() -> None:
             fontsize=8.8,
         )
         size = "all labels" if budget < 0 else f"{int(budget):,} labels"
-        better = "AUROC, right is better" if higher else "RMSE, left is better"
+        ax.set_xlabel(
+            "AUROC   →  right is better" if higher else "←  left is better   RMSE",
+            fontsize=9.5,
+            fontweight="bold",
+            color=INK,
+            labelpad=5,
+        )
         ax.text(
             0,
             1.025,
-            f"{size} · {better}",
+            f"{size} · {'AUROC' if higher else 'RMSE'}",
             transform=ax.transAxes,
             fontsize=7.4,
             color=MUTED,
