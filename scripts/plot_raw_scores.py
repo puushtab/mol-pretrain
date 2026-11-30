@@ -433,13 +433,29 @@ def final_figure() -> None:
             color=MUTED,
             va="bottom",
         )
-    title(
-        fig,
+    # Centred over the three panels, not over the page: the row labels take the left third.
+    centre = (axes[0].get_position().x0 + axes[-1].get_position().x1) / 2
+    fig.text(
+        centre,
+        0.99,
         "Pretrained models against Chemprop + descriptors, with the most labels",
+        fontsize=9.5,
+        fontweight="bold",
+        color=INK,
+        va="top",
+        ha="center",
+    )
+    fig.text(
+        centre,
+        0.938,
         f"One score per model. {ahead} of {total} are reliably better than Chemprop + "
-        f"descriptors, {behind} reliably worse.\nThe filled or open marker gives the verdict: a bar "
-        "that overlaps the grey band is not by itself a tie.",
-        y=0.99,
+        f"descriptors, {behind} reliably worse.\nThe filled or open marker gives the verdict: "
+        "a bar that overlaps the grey band is not a tie.",
+        fontsize=8,
+        color=MUTED,
+        va="top",
+        ha="center",
+        linespacing=1.35,
     )
     from matplotlib.patches import Patch
 
