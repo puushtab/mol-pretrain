@@ -25,11 +25,29 @@ third, size is not what decides the comparison.
 
 Vapour pressure is shown on the repaired splits.
 
-Writes docs/figures/baselines.{pdf,png}.
+The same comparison is drawn twice, because each form hides something.
+
+    baselines        pretraining MINUS each baseline, paired on the split. This
+                     is the test: the split-to-split variation, which every
+                     model shares, cancels.
+    baselines_raw    the raw score of every model, by label budget. This is
+                     what a reader asks for first: how good is anything? Its
+                     bars are the spread of a mean over ten splits, and since
+                     the splits differ more than the models do they overlap
+                     even where the paired difference is clear. The figure
+                     says so, and names the paired one as the test.
+
+The raw figure also carries plain Chemprop, and for the two regression tasks
+what always predicting the mean training label would score, computed from the
+frozen splits and cached in docs/results/per-run/mean-predictor.json.
+
+Writes docs/figures/baselines.{pdf,png} and docs/figures/baselines_raw.{pdf,png}.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -119,8 +137,7 @@ def paired(frame, arms, against, budget, sign) -> tuple[float, float, int]:
     )
 
 
-def main() -> None:
-    use()
+def gain_figure() -> None:
     fig, axes = plt.subplots(1, 3, figsize=(PAGE, 3.95))
     fig.subplots_adjust(left=0.065, right=0.99, top=0.745, bottom=0.30, wspace=0.24)
     table, splits = [], 0
@@ -239,6 +256,223 @@ def main() -> None:
         flag = "*" if abs(mean) > half else " "
         tag = "all" if budget < 0 else f"{int(budget)}"
         print(f"  {name:<18} vs {label:<40} {tag:>5}: {mean:+.3f} ± {half:.3f}{flag}")
+
+
+# ------------------------------------------------------------------ raw scores
+MEAN_CACHE = ROOT / "docs" / "results" / "per-run" / "mean-predictor.json"
+LIGHT = "#9A9A9A"
+# (arms, legend label, colour, marker, line style, line width)
+RAW_SERIES = [
+    (PRETRAINED, "CheMeleon pretrained on PubChem", BLUE, "o", "-", 2.0),
+    (["scratch"], "same network, no pretraining", GREY, "o", (0, (1, 1.5)), 1.0),
+    (["scratch_descriptors"], "same network + descriptors", INK, "s", "-", 0.9),
+    (["chemprop_descriptors"], "Chemprop + descriptors", INK, "D", (0, (4, 2)), 0.9),
+    (["chemprop"], "Chemprop", LIGHT, "v", "-", 0.9),
+    (["forest_trainonly"], "random forest, same labels", GREY, "^", (0, (4, 1.5, 1, 1.5)), 0.9),
+]
+
+
+def mean_predictor(task: str) -> float | None:
+    """RMSE of always predicting the mean training label, averaged over the splits.
+
+    Read from the frozen splits and the task's own file, then cached, so that
+    the figure can be redrawn without the shared filesystem.
+    """
+    cached = json.loads(MEAN_CACHE.read_text()) if MEAN_CACHE.exists() else {}
+    if task in cached:
+        return cached[task]
+    import yaml
+
+    data = Path(os.environ.get("NC_DATA_DIR", Path.home() / "orcd/scratch/natural-compounds-data"))
+    config = yaml.safe_load((ROOT / "configs" / "tasks" / f"{task}.yaml").read_text())
+    source = data / Path(config["source"]).relative_to("data")
+    splits = data / "processed" / "splits" / task
+    if not source.exists() or not splits.exists():
+        return None
+    target = pl.read_csv(source)[config["target_columns"][0]].to_numpy().astype(float)
+    scores = []
+    for seed in config["seeds"]:
+        split = json.loads((splits / f"seed{seed}.json").read_text())
+        guess = np.nanmean(target[split["train"]])
+        scores.append(float(np.sqrt(np.nanmean((target[split["test"]] - guess) ** 2))))
+    cached[task] = float(np.mean(scores))
+    MEAN_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    MEAN_CACHE.write_text(json.dumps(dict(sorted(cached.items())), indent=2) + "\n")
+    return cached[task]
+
+
+def raw(frame: pl.DataFrame, arms: list[str], budget: float) -> tuple[float, float, int]:
+    """Mean raw score over the splits, and the 95% half-width of that mean."""
+    values = per_split(frame, arms, budget)["v"].to_numpy()
+    n = len(values)
+    if n < 2:
+        return float("nan"), float("nan"), n
+    return (
+        float(values.mean()),
+        float(stats.t.ppf(0.975, n - 1) * values.std(ddof=1) / n**0.5),
+        n,
+    )
+
+
+def budget_name(budget: float) -> str:
+    return "all labels" if budget < 0 else f"{int(budget):,} labels"
+
+
+def where_best(best: list[float], budgets: list[float]) -> str:
+    """'from 500 labels', 'at every budget', 'at no budget', or a plain list."""
+    if not best:
+        return "at no budget"
+    if len(best) == len(budgets):
+        return "at every budget"
+    if best == budgets[-len(best) :]:
+        return f"from {budget_name(best[0])}"
+    names = [budget_name(b).removesuffix(" labels") for b in best]
+    joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return f"at {joined} labels"
+
+
+def short(name: str) -> str:
+    """A panel's name as it reads inside a sentence."""
+    return {"PTP1B inhibition": "PTP1B"}.get(name, name.lower())
+
+
+def raw_figure() -> None:
+    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.7))
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.795, bottom=0.335, wspace=0.25)
+    splits, leads, mean_lines, mean_drawn = 0, [], [], False
+    for mark, ax, (name, _unit, directory, tasks, metric, budgets) in zip(
+        "abc", axes, PANELS, strict=True
+    ):
+        frame = load(directory, tasks, metric)
+        higher = metric == "auroc"
+        xs = np.arange(len(budgets))
+        offsets = np.linspace(-0.26, 0.26, len(RAW_SERIES))
+        means_by_series = {}
+        for offset, (arms, label, colour, marker, style, width) in zip(
+            offsets, RAW_SERIES, strict=True
+        ):
+            stat = [raw(frame, arms, budget) for budget in budgets]
+            means = np.array([s[0] for s in stat])
+            halves = np.array([s[1] for s in stat])
+            splits = max(splits, *(s[2] for s in stat))
+            means_by_series[label] = means
+            if arms == [OFF_SCALE.get(name)]:
+                ax.text(
+                    0.97,
+                    0.97,
+                    f"random forest: {means.min():.1f} to {means.max():.1f},\noff this scale",
+                    transform=ax.transAxes,
+                    fontsize=7.2,
+                    color=GREY,
+                    va="top",
+                    ha="right",
+                    linespacing=1.35,
+                )
+                continue
+            lead = arms == PRETRAINED
+            ax.plot(xs + offset, means, color=colour, ls=style, lw=width, zorder=5 if lead else 3)
+            ax.errorbar(
+                xs + offset,
+                means,
+                yerr=halves,
+                fmt=marker,
+                color=colour,
+                ms=4.8 if lead else 3.8,
+                lw=1.1 if lead else 0.8,
+                mec="white",
+                mew=0.6,
+                zorder=6 if lead else 4,
+            )
+        # Where the pretrained model has the best mean, counted over every series drawn or not.
+        table = np.vstack(list(means_by_series.values()))
+        winner = table.argmax(axis=0) if higher else table.argmin(axis=0)
+        leads.append(
+            (name, where_best([b for b, w in zip(budgets, winner, strict=True) if w == 0], budgets))
+        )
+        if not higher:
+            floor = mean_predictor(tasks[0])
+            if floor is not None:
+                low, high = ax.get_ylim()
+                if floor < high + 0.25 * (high - low):
+                    ax.axhline(floor, color=LIGHT, lw=0.9, ls=(0, (1, 2)), zorder=2)
+                    mean_drawn = True
+                else:
+                    mean_lines.append(f"{name.lower()} {floor:.1f}")
+        ax.set_xticks(xs)
+        ax.set_xticklabels(["all" if b < 0 else f"{int(b):,}" for b in budgets])
+        ax.set_xlim(-0.55, len(budgets) - 0.45)
+        ax.set_xlabel("labels used to fine-tune", fontsize=7.6, color=MUTED, labelpad=2)
+        thin_grid(ax, axis="y")
+        ax.set_title(
+            f"({mark}) {name}", loc="left", pad=13, color=INK, fontweight="bold", fontsize=8.8
+        )
+        unit = "AUROC · higher is better" if higher else "RMSE · lower is better"
+        ax.text(0, 1.025, unit, transform=ax.transAxes, fontsize=7.4, color=MUTED, va="bottom")
+
+    title(
+        fig,
+        "Raw scores: pretrained CheMeleon and every baseline, by label budget",
+        "Pretrained has the best mean "
+        + "; ".join(f"{place} on {short(name)}" for name, place in leads)
+        + ".\nBars are the spread over splits, which every model shares, so overlapping bars are "
+        "not a tie: the paired figure is the test.",
+        y=0.99,
+    )
+    handles = [
+        Line2D([], [], color=c, marker=m, ls=ls, lw=w, ms=4.4, mec="white", label=label)
+        for _arms, label, c, m, ls, w in RAW_SERIES
+    ]
+    if mean_drawn:
+        handles.append(
+            Line2D([], [], color=LIGHT, lw=0.9, ls=(0, (1, 2)), label="always predicting the mean")
+        )
+    fig.legend(
+        handles=handles,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.075),
+        ncol=3,
+        fontsize=7.8,
+        handlelength=2.8,
+        columnspacing=2.0,
+    )
+    extra = (
+        f" Always predicting the mean scores {', '.join(mean_lines)}, off the scale."
+        if mean_lines
+        else ""
+    )
+    note(
+        fig,
+        f"Mean over the {splits} splits with a 95% interval of that mean; PubChem pretraining is "
+        "three benchmark-free draws of 25,000 molecules.\n"
+        "PTP1B in potency units; vapour pressure in log10 mmHg, on the repaired splits." + extra,
+        y=0.012,
+    )
+    caption = (
+        "Raw scores of pretrained CheMeleon and of every baseline, by number of labels used for "
+        f"fine-tuning. Each point is the mean over the {splits} splits and each bar the 95% "
+        "Student-t interval of that mean. The models are CheMeleon pretrained on 25,000 "
+        "benchmark-free PubChem molecules (three draws, averaged inside a split); the same "
+        "8.7-million-parameter network with no pretraining; that network, untrained, given the "
+        "1,613 Mordred descriptors; Chemprop, forty times smaller, with and without the same "
+        "descriptors; and a random forest on Morgan fingerprints fitted on the same training "
+        "labels. Biological origin is the mean AUROC of its three tasks; PTP1B and vapour "
+        "pressure are RMSE, the latter on the repaired splits. The pretrained model has the "
+        "best mean score "
+        + "; ".join(f"{place} on {short(name)}" for name, place in leads)
+        + ". The bars measure how much a mean moves from split to split, and every model is "
+        "scored on the same splits, so two overlapping bars are not evidence of a tie: the "
+        "paired differences, in which that shared variation cancels, are in the companion "
+        "figure (baselines)."
+    )
+    print(save(fig, "baselines_raw", caption=caption))
+    for name, place in leads:
+        print(f"  pretrained has the best mean {place} on {name}")
+
+
+def main() -> None:
+    use()
+    gain_figure()
+    raw_figure()
 
 
 if __name__ == "__main__":
