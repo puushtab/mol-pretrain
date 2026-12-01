@@ -484,7 +484,7 @@ def draw_differences(
         interval(ax_ref, position + 0.1, difference, NEUTRAL, "s")
 
 
-def legend_handles(method: Method, *, scores: bool) -> list[Line2D]:
+def legend_handles(method: Method, *, scores: bool, differences: bool = True) -> list[Line2D]:
     def mark(colour, marker, size, *, filled=False, **kwargs):
         return Line2D(
             [],
@@ -498,8 +498,11 @@ def legend_handles(method: Method, *, scores: bool) -> list[Line2D]:
             **kwargs,
         )
 
-    one = "one test score (top) or one per-split difference (bottom)"
-    return [
+    if not differences:
+        one = "one test score"
+    else:
+        one = "one test score (top) or one per-split difference (bottom)"
+    handles = [
         mark(
             BLUE,
             "o",
@@ -529,6 +532,7 @@ def legend_handles(method: Method, *, scores: bool) -> list[Line2D]:
             label="95% CI of the mean paired difference (t, 5 splits)",
         ),
     ]
+    return handles if differences else handles[:-1]
 
 
 def score_label(task: str, *, log: bool) -> str:
@@ -584,34 +588,42 @@ def columns(method: Method) -> tuple[float, list[float]]:
     return 12.6 + 1.0 * extra, [4.0, reference, 1.25, 4.0, reference]
 
 
-def headline_figure(cells: pd.DataFrame, method: Method, stem: Path, note: str) -> None:
-    """Full labels: every score on top, the paired comparison underneath."""
+def headline_figure(
+    cells: pd.DataFrame, method: Method, stem: Path, note: str, *, scores_only: bool = False
+) -> None:
+    """Full labels: every score on top, the paired comparison underneath.
+
+    With scores_only, the top row alone (panels a and b), with its own x axes.
+    """
     cells = cells[cells["labels"] == "all"]
     width, ratios = columns(method)
-    fig = plt.figure(figsize=(width, 8.9))
+    rows = 1 if scores_only else 2
+    # One row keeps the top panels' height in inches (2.77) and the same title block.
+    height = 5.55 if scores_only else 8.9
+    fig = plt.figure(figsize=(width, height))
     fig.patch.set_facecolor("white")
     grid = fig.add_gridspec(
-        2,
+        rows,
         5,
         width_ratios=ratios,
-        height_ratios=[1.15, 1.0],
+        height_ratios=[1.0] if scores_only else [1.15, 1.0],
         left=0.078,
         right=0.99,
-        top=0.865,
-        bottom=0.225,
+        top=1 - 1.2 / height if scores_only else 0.865,
+        bottom=1.58 / height if scores_only else 0.225,
         wspace=0.07,
         hspace=0.2,
     )
 
     letters = iter("abcd")
     axes = {}
-    for row in range(2):
+    for row in range(rows):
         for column, task in zip((0, 3), TASKS, strict=True):
             ax_size = fig.add_subplot(grid[row, column])
             ax_ref = fig.add_subplot(grid[row, column + 1], sharey=ax_size)
             axes[row, task] = (ax_size, ax_ref)
 
-    for row in range(2):
+    for row in range(rows):
         for task, spec in TASKS.items():
             ax_size, ax_ref = axes[row, task]
             block = cells[cells.task == task]
@@ -638,27 +650,29 @@ def headline_figure(cells: pd.DataFrame, method: Method, stem: Path, note: str) 
 
             if row == 0:
                 ax_size.set_ylabel(score_label(task, log=log), fontsize=9, color=INK)
-                ax_size.tick_params(axis="x", labelbottom=False)
-                ax_ref.tick_params(axis="x", labelbottom=False)
                 heading = spec["title"]
             else:
                 ax_size.set_ylabel(delta_label(task, method), fontsize=9, color=INK)
-                ax_size.set_xlabel(
-                    "Pretraining molecules, thousands (log axis)", fontsize=9, color=INK
-                )
-                ax_ref.set_xlabel(method.reference_xlabel, fontsize=9, color=INK)
                 heading = (
                     f"{spec['name']}, difference from the {method.control_name}, "
                     "paired on the split"
                 )
+            if row < rows - 1:
+                ax_size.tick_params(axis="x", labelbottom=False)
+                ax_ref.tick_params(axis="x", labelbottom=False)
+            else:
+                ax_size.set_xlabel(
+                    "Pretraining molecules, thousands (log axis)", fontsize=9, color=INK
+                )
+                ax_ref.set_xlabel(method.reference_xlabel, fontsize=9, color=INK)
             panel_heading(ax_size, next(letters), heading)
 
     for task in TASKS:
-        fig.align_xlabels(list(axes[1, task]))
+        fig.align_xlabels(list(axes[rows - 1, task]))
 
     fig.text(
         0.012,
-        0.972,
+        1 - 0.25 / height if scores_only else 0.972,
         method.headline.replace(":", " at full labels:", 1),
         fontsize=13,
         color=INK,
@@ -667,7 +681,7 @@ def headline_figure(cells: pd.DataFrame, method: Method, stem: Path, note: str) 
     )
     fig.text(
         0.012,
-        0.94,
+        1 - 0.534 / height if scores_only else 0.94,
         method.subtitle + (f"\n{note}" if note else ""),
         fontsize=8.8,
         color=INK_SOFT,
@@ -675,9 +689,9 @@ def headline_figure(cells: pd.DataFrame, method: Method, stem: Path, note: str) 
         va="top",
     )
     fig.legend(
-        handles=legend_handles(method, scores=True),
+        handles=legend_handles(method, scores=True, differences=not scores_only),
         loc="lower left",
-        bbox_to_anchor=(0.012, 0.097),
+        bbox_to_anchor=(0.012, 0.57 / height if scores_only else 0.097),
         ncol=3,
         frameon=False,
         fontsize=8.5,
@@ -685,12 +699,17 @@ def headline_figure(cells: pd.DataFrame, method: Method, stem: Path, note: str) 
         handlelength=2.2,
         columnspacing=2.2,
     )
+    scores_note = (
+        "every test score. PubChem arms have 10 per size, 5 splits × 2 pretraining seeds "
+        "drawn side by side (seed 0 left, seed 1 right); every other arm has 5. Large markers "
+        "are plain means."
+    )
     fig.text(
         0.012,
-        0.089,
-        "Top: every test score. PubChem arms have 10 per size, 5 splits × 2 pretraining seeds "
-        "drawn side by side (seed 0 left, seed 1 right); every other arm has 5. Large markers "
-        "are plain means.\nBottom: " + paired_note(method),
+        0.5 / height if scores_only else 0.089,
+        "Each panel shows " + scores_note + "\n" + method.reference_note
+        if scores_only
+        else "Top: " + scores_note + "\nBottom: " + paired_note(method),
         fontsize=7.8,
         color=INK_SOFT,
         ha="left",
@@ -810,6 +829,12 @@ def main() -> None:
     parser.add_argument("--suffix", default="", help="appended to every output name")
     parser.add_argument("--note", default="", help="one sentence added to the subtitle")
     parser.add_argument(
+        "--scores-only",
+        action="store_true",
+        help="draw only the full-label scores (the top row, panels a and b) as <stem>_scores, "
+        "and nothing else",
+    )
+    parser.add_argument(
         "--low-labels",
         choices=["amended", "registered"],
         help="finetune only: which version of the 50 and 100 label cells to draw. Default "
@@ -837,6 +862,10 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / f"{method.stem}{args.suffix}"
 
+    if args.scores_only:
+        stem = stem.with_name(f"{stem.name}_scores")
+        headline_figure(cells, method, stem, args.note, scores_only=True)
+        return
     if not method.low_labels_valid:
         cells = cells[cells["labels"] == "all"]
     table = statistics(cells, method)
