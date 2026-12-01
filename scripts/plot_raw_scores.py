@@ -20,6 +20,9 @@ test is on the page without a second figure.
                     frozen and on the repaired splits
     raw_baselines   general-PubChem pretraining beside the other baselines
 
+raw_final is 1.5 times the page width, and each of its panels shows twice
+the x range autoscaling picks (zoom_out), so small gaps are not blown up.
+
 Writes docs/figures/raw_*.{pdf,png}.
 """
 
@@ -33,6 +36,7 @@ import numpy as np
 import polars as pl
 from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.transforms import ScaledTranslation
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -48,6 +52,7 @@ from _figstyle import (  # noqa: E402  # noqa: E402
     save,
     title,
     use,
+    zoom_out,
 )
 from _figstyle import grid as thin_grid  # noqa: E402
 
@@ -328,8 +333,17 @@ FINAL = [
 def final_figure() -> None:
     """One score per model, at the largest label budget, beside Chemprop + descriptors."""
     keys = ["origin", "vpc", "ptp1b"]
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 5.1))
-    fig.subplots_adjust(left=0.335, right=0.985, top=0.865, bottom=0.405, wspace=0.14)
+    # 1.5 times the page width; the row-label column keeps its 2.3 inches and the
+    # panels take all the extra room.
+    width = 1.5 * PAGE
+    fig, axes = plt.subplots(1, 3, figsize=(width, 5.1))
+    fig.subplots_adjust(
+        left=0.335 * PAGE / width,
+        right=1 - 0.015 * PAGE / width,
+        top=0.865,
+        bottom=0.405,
+        wspace=0.14,
+    )
     ahead = behind = total = splits = 0
     for mark, ax, key in zip("abc", axes, keys, strict=True):
         name, directory, tasks, metric, budgets, _unit = BENCH[key]
@@ -391,22 +405,26 @@ def final_figure() -> None:
                 va="top",
                 fontweight="bold",
             )
+        # After the guess line is placed, so the panel is exactly twice the range it
+        # had before, and the line is on or off scale exactly as before.
+        zoom_out(ax, 2.0, lower=0.0, upper=1.0 if higher else None)
         ax.set_ylim(len(FINAL) - 0.5, -0.5)
         ax.set_yticks(range(len(FINAL)))
         ax.set_yticklabels([f[1] for f in FINAL] if key == keys[0] else [], fontsize=8)
         if key == keys[0]:
+            # 14 points left of the axis: flush with the tick labels (pad=14).
             ax.text(
-                -0.143,
+                0,
                 1.025,
                 "CheMeleon pretrained on:",
-                transform=ax.transAxes,
+                transform=ax.transAxes + ScaledTranslation(-14 / 72, 0, fig.dpi_scale_trans),
                 fontsize=8,
                 color=INK,
                 ha="right",
                 va="bottom",
             )
         ax.tick_params(axis="y", length=0, pad=14)
-        ax.locator_params(axis="x", nbins=4)
+        ax.locator_params(axis="x", nbins=6)
         thin_grid(ax)
         ax.set_title(
             f"({mark}) {name.split(',')[0]}",
@@ -502,8 +520,8 @@ def final_figure() -> None:
                 label="open: not reliably different from Chemprop + desc.",
             ),
         ],
-        loc="lower right",
-        bbox_to_anchor=(0.995, 0.155),
+        loc="lower center",
+        bbox_to_anchor=(centre, 0.155),
         ncol=2,
         fontsize=7.8,
         handlelength=2.2,

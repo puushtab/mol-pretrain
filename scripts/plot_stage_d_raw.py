@@ -16,6 +16,9 @@ carries the verdict.
 The untrained encoder is drawn as a row, not as a baseline: nothing here is
 scored relative to it.
 
+The figure is 1.5 times the page width and each panel's x range is twice what
+autoscaling picks (zoom_out), so small gaps are not blown up to fill a panel.
+
 Writes docs/figures/stage_d_raw.{pdf,png}.
 """
 
@@ -30,6 +33,7 @@ import pandas as pd
 from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.transforms import ScaledTranslation
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -45,6 +49,7 @@ from _figstyle import (  # noqa: E402  # noqa: E402
     note,
     save,
     use,
+    zoom_out,
 )
 from _figstyle import grid as thin_grid  # noqa: E402
 from natural_compounds.paths import DATA_PROCESSED, ROOT, resolve_source  # noqa: E402
@@ -52,6 +57,9 @@ from natural_compounds.paths import DATA_PROCESSED, ROOT, resolve_source  # noqa
 NAVY, OLIVE, RED = "#003A5D", "#7A6A00", "#A3262A"
 REFERENCE = "chemprop_descriptors"
 AVERAGE_CACHE = ROOT / "docs" / "results" / "per-run" / "mean-predictor-stage-d.json"
+# 1.5 times the page width; the row-label column keeps its 2.1 inches and the
+# panels take all the extra room.
+WIDTH = 1.5 * PAGE
 
 # (column key in slides.COLUMNS, row label, size note, colour, marker)
 ROWS = [
@@ -126,8 +134,19 @@ def main() -> None:
     }
     splits = slides.sd.N_SPLITS
 
-    fig, axes = plt.subplots(1, 3, figsize=(PAGE, 4.9))
-    fig.subplots_adjust(left=0.305, right=0.985, top=0.79, bottom=0.375, wspace=0.14)
+    fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 4.9))
+    fig.subplots_adjust(
+        left=0.305 * PAGE / WIDTH,
+        right=1 - 0.015 * PAGE / WIDTH,
+        top=0.79,
+        bottom=0.375,
+        wspace=0.14,
+    )
+
+    # Offsets in inches, so the labels stay put however wide the panels are.
+    def nudge(points: float) -> ScaledTranslation:
+        return ScaledTranslation(points / 72, 0, fig.dpi_scale_trans)
+
     ahead = behind = total = 0
     guesses: list[str] = []
     for mark, ax, (task, name, unit, higher) in zip("abc", axes, PANELS, strict=True):
@@ -167,11 +186,14 @@ def main() -> None:
             else:
                 # Far off this scale: drawing it would flatten the whole panel.
                 guesses.append(f"{name.split(',')[0]} {floor:.2f}")
+        # After the guess line is placed, so the panel is exactly twice the range it
+        # had before, and the line is on or off scale exactly as before.
+        zoom_out(ax, 2.0, lower=0.0, upper=1.0 if higher else None)
         ax.set_ylim(len(ROWS) - 0.5, -0.5)
         ax.set_yticks(range(len(ROWS)))
         ax.set_yticklabels([])
         ax.tick_params(axis="y", length=0, pad=14)
-        ax.locator_params(axis="x", nbins=4)
+        ax.locator_params(axis="x", nbins=6)
         thin_grid(ax)
         ax.set_title(
             f"({mark}) {name.split(',')[0]}",
@@ -200,10 +222,10 @@ def main() -> None:
 
     first = axes[0]
     first.text(
-        -0.143,
+        0,
         1.025,
         "CheMeleon pretrained on:",
-        transform=first.transAxes,
+        transform=first.transAxes + nudge(-15),
         ha="right",
         va="bottom",
         fontsize=8,
@@ -211,20 +233,20 @@ def main() -> None:
     )
     for y, (_key, label, size, _colour, _marker) in enumerate(ROWS):
         first.text(
-            -0.04,
+            0,
             y - 0.17,
             label,
-            transform=first.get_yaxis_transform(),
+            transform=first.get_yaxis_transform() + nudge(-4),
             ha="right",
             va="center",
             fontsize=8,
             color=INK,
         )
         first.text(
-            -0.04,
+            0,
             y + 0.2,
             size,
-            transform=first.get_yaxis_transform(),
+            transform=first.get_yaxis_transform() + nudge(-4),
             ha="right",
             va="center",
             fontsize=6.9,
@@ -280,8 +302,8 @@ def main() -> None:
                 label="open: not reliably different from Chemprop + desc.",
             ),
         ],
-        loc="lower right",
-        bbox_to_anchor=(0.995, 0.175),
+        loc="lower center",
+        bbox_to_anchor=(centre, 0.175),
         ncol=2,
         fontsize=7.8,
         handlelength=2.2,

@@ -130,6 +130,27 @@ def grid(ax, axis: str = "x") -> None:
     ax.set_axisbelow(True)
 
 
+def zoom_out(
+    ax, factor: float = 2.0, lower: float | None = None, upper: float | None = None
+) -> None:
+    """Widen the x range `factor` times around its centre, staying inside [lower, upper].
+
+    Autoscaling hugs the data, so a gap of 0.02 AUROC can fill a whole panel and
+    look larger than it is. A wider window draws the same gaps at a calmer
+    scale. If the widened window would cross a value the metric cannot reach
+    (AUROC above 1, RMSE below 0), it slides back inside instead of shrinking,
+    so the scale stays the one asked for. Call it after the data are drawn.
+    """
+    low, high = ax.get_xlim()
+    centre, half = (low + high) / 2, factor * (high - low) / 2
+    low, high = centre - half, centre + half
+    if upper is not None and high > upper:
+        low, high = low - (high - upper), upper
+    if lower is not None and low < lower:
+        low, high = lower, high + (lower - low)
+    ax.set_xlim(low, high)
+
+
 def letter(ax, mark: str, dx: float = -0.08, dy: float = 1.04) -> None:
     """Panel letter, for a caption that says "(a)"."""
     ax.text(
