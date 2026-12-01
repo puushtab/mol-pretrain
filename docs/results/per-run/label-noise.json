@@ -1,0 +1,132 @@
+[
+  {
+    "benchmark": "ESOL",
+    "unit": "log(mol/L)",
+    "kind": "duplicate rows",
+    "measure": "molecule_averaged_sd",
+    "molecules": 11,
+    "informative": 6,
+    "records": 22,
+    "value": 0.23071115353106872,
+    "low": 0.04260166248022543,
+    "high": 0.3886869970255428,
+    "without_any_one_molecule_low": 0.0741983827317011,
+    "without_any_one_molecule_high": 0.24197189919492718,
+    "median_gap": 0.040000000000000036,
+    "max_gap": 1.03,
+    "note": "the same canonical structure, stereochemistry included, appearing more than once in the benchmark file, each row carrying the value its own source reported"
+  },
+  {
+    "benchmark": "Lipophilicity",
+    "unit": "logD",
+    "kind": "stereoisomers",
+    "measure": "molecule_averaged_sd",
+    "molecules": 82,
+    "informative": 74,
+    "records": 180,
+    "value": 0.17846141210288596,
+    "low": 0.10966496630023234,
+    "high": 0.2526986645868776,
+    "without_any_one_molecule_low": 0.13195233894511463,
+    "without_any_one_molecule_high": 0.17955964654305448,
+    "median_gap": 0.1,
+    "max_gap": 1.5500000000000003,
+    "note": "molecules identical once stereochemistry is removed. NOT a replicate: a model that reads chiral tags can separate them and a chiral assay can genuinely tell them apart, so this is an upper bound on the label noise"
+  },
+  {
+    "benchmark": "PTP1B inhibition",
+    "unit": "potency units (pIC50)",
+    "kind": "repeat measurements",
+    "measure": "molecule_averaged_sd",
+    "molecules": 40,
+    "informative": 30,
+    "records": 193,
+    "value": 0.42114855404538165,
+    "low": 0.3012219882410527,
+    "high": 0.5235772486453952,
+    "without_any_one_molecule_low": 0.39226660270344044,
+    "without_any_one_molecule_high": 0.4265137200721212,
+    "median_gap": 0.22588489026422431,
+    "max_gap": 4.0,
+    "note": "the same compound assayed against PTP1B in different publications, read from the NPASS records the benchmark's labels were built from, under the benchmark's own filter: IC50 only, uncensored only, nanomolar only, one value per publication",
+    "compounds_outside_the_benchmark_label_range": 2
+  },
+  {
+    "benchmark": "Vapour pressure",
+    "unit": "log10 mmHg",
+    "kind": "no replicate",
+    "measure": "none",
+    "molecules": 0,
+    "informative": 0,
+    "records": 2815,
+    "value": NaN,
+    "low": NaN,
+    "high": NaN,
+    "structures_repeated_in_the_source": 4,
+    "note": "the benchmark's source file holds one record per structure, so it carries no repeat measurement and no label noise can be measured from it; the archive's other vapour-pressure file is a different set of chemicals and was not used"
+  },
+  {
+    "benchmark": "Biological origin",
+    "unit": "share of molecules",
+    "kind": "contested label",
+    "measure": "share_contested",
+    "molecules": 60161,
+    "records": 2279,
+    "value": 0.03788168414753744,
+    "low": 0.036385427841900714,
+    "high": 0.03943695194445697,
+    "note": "of the benchmark's molecules that COCONUT annotates with any kingdom, the share it reports from more than one, so the benchmark's priority rule had to choose a single origin; molecules COCONUT leaves untaxonomised cannot be checked this way",
+    "matched_in_coconut": 60171,
+    "benchmark_molecules": 60171,
+    "pairs": [
+      [
+        "fungi and plants",
+        1382
+      ],
+      [
+        "bacteria and plants",
+        654
+      ],
+      [
+        "bacteria and fungi",
+        149
+      ],
+      [
+        "bacteria and fungi and plants",
+        94
+      ]
+    ]
+  },
+  {
+    "benchmark": "BBBP",
+    "unit": "share of molecules",
+    "kind": "contested label",
+    "measure": "share_contested",
+    "molecules": 1975,
+    "records": 10,
+    "value": 0.005063291139240506,
+    "low": 0.0027526162979902755,
+    "high": 0.009295574209790148,
+    "note": "structures the benchmark lists more than once whose rows disagree about the class, as a share of every structure in it. A lower bound: a molecule listed once cannot be checked this way",
+    "checkable": 60,
+    "share_of_the_checkable": 0.16666666666666666,
+    "rows_rdkit_could_not_parse": 11
+  },
+  {
+    "benchmark": "PTP1B inhibition",
+    "unit": "potency units",
+    "kind": "stereoisomers",
+    "measure": "molecule_averaged_sd",
+    "molecules": 23,
+    "informative": 21,
+    "records": 47,
+    "value": 0.31336314798876325,
+    "low": 0.1964645306248506,
+    "high": 0.41932448999603866,
+    "without_any_one_molecule_low": 0.27369016415717023,
+    "without_any_one_molecule_high": 0.32040589583589363,
+    "median_gap": 0.23797800000000002,
+    "max_gap": 1.105061,
+    "note": "molecules identical once stereochemistry is removed. NOT a replicate: a model that reads chiral tags can separate them and a chiral assay can genuinely tell them apart, so this is an upper bound on the label noise"
+  }
+]
